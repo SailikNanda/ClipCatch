@@ -1,0 +1,44 @@
+const PREFIXES: Record<string, string> = {
+  gemini_api_key: "AIzaSy",
+  groq_api_key: "gsk_",
+  openai_api_key: "sk-",
+  github_token: "ghp_",
+  aws_access_key: "AKIA",
+  jwt: "eyJ",
+  database_uri: "postgres://",
+  private_key: "-----BEGIN PRIVATE KEY-----",
+};
+
+/** Masks a credential while keeping a short, recognisable prefix and suffix. */
+export function maskSecret(value: string | null | undefined, secretType?: string | null): string {
+  if (!value) return "••••••••••••";
+  const trimmed = value.trim();
+  if (!trimmed) return "••••••••••••";
+
+  if (trimmed.includes("\n") || trimmed.includes("PRIVATE KEY")) {
+    const firstLine = trimmed.split(/\r?\n/)[0] ?? "";
+    const header = firstLine.includes("PRIVATE KEY")
+      ? firstLine
+      : (PREFIXES[secretType ?? ""] ?? firstLine.slice(0, 8));
+    return `${header} … ••••••••••••••••`;
+  }
+
+  const prefix = PREFIXES[secretType ?? ""] ?? trimmed.slice(0, 4);
+  const tail = trimmed.length > prefix.length + 8 ? trimmed.slice(-4) : "";
+  const bullets = "•".repeat(
+    Math.max(8, Math.min(22, trimmed.length - prefix.length - tail.length)),
+  );
+  return `${prefix}${bullets}${tail}`;
+}
+
+export function concealPreview(preview: string, title: string): string {
+  if (title.toLowerCase().includes("private key")) {
+    return "••••••••••••••••••••";
+  }
+  if (!preview) return "Secret content is hidden";
+  return "•".repeat(Math.min(56, Math.max(12, preview.length)));
+}
+
+export function isSecretType(type: string | null): boolean {
+  return Boolean(type && type.length > 0);
+}

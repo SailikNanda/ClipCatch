@@ -336,5 +336,5 @@ Built with [Tauri](https://tauri.app/), [Rust](https://www.rust-lang.org/),
   <br />
   <sub>Built with Tauri, Rust, and React. Your clipboard stays yours.</sub>
   <br /><br />
-  <sub>If ClipVault saves you a few seconds a day, a ⭐ helps other people find it.</sub>
+  <sub>If ClipCatch saves you a few seconds a day, a ⭐ helps other people find it.</sub>
 </div>

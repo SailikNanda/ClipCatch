@@ -1,0 +1,23 @@
+node_modules
+dist
+dist-ssr
+*.local
+.vite
+src-tauri/target
+src-tauri/gen
+data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+design-system
+
+# Local credentials
+.env
+.env.*
+*.pem
+*.key
+
+*.log
+.DS_Store

@@ -1,0 +1,1124 @@
+import { useEffect, useRef, useState } from "react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Check,
+  Cloud,
+  CloudOff,
+  Database,
+  Eye,
+  EyeOff,
+  FolderCog,
+  FolderOpen,
+  Info,
+  Keyboard,
+  Laptop,
+  Loader2,
+  Lock,
+  Moon,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import * as api from "../lib/api";
+import { formatBytes, parseShortcutParts } from "../lib/format";
+import { useAppStore, type SettingsTab } from "../lib/store";
+import { Logo } from "../components/Logo";
+import { ConfirmAction, Keys, SettingRow, SettingsSection, Switch } from "../components/ui";
+
+const tabs: Array<{ key: SettingsTab; label: string; icon: typeof SlidersHorizontal }> = [
+  { key: "general", label: "General", icon: SlidersHorizontal },
+  { key: "ai", label: "AI & Gemini", icon: Sparkles },
+  { key: "privacy", label: "Privacy & Data", icon: ShieldCheck },
+  { key: "about", label: "About", icon: Info },
+];
+
+const tabTitles: Record<SettingsTab, { title: string; description: string }> = {
+  general: {
+    title: "General",
+    description: "Startup, quick access, appearance and local storage.",
+  },
+  ai: {
+    title: "AI & Gemini",
+    description: "Optional second-tier titling. Local rules always run first.",
+  },
+  privacy: {
+    title: "Privacy & Data",
+    description: "The Secret Firewall, excluded apps and backup controls.",
+  },
+  about: {
+    title: "About ClipVault",
+    description: "A persistent, local-first clipboard for Windows.",
+  },
+};
+
+export function SettingsDialog() {
+  const isOpen = useAppStore((state) => state.settingsOpen);
+  const tab = useAppStore((state) => state.settingsTab);
+  const setTab = useAppStore((state) => state.setSettingsTab);
+  const close = useAppStore((state) => state.closeSettings);
+  const settings = useAppStore((state) => state.settings);
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    previousFocus.current = document.activeElement as HTMLElement | null;
+    const timer = window.setTimeout(() => closeRef.current?.focus(), 30);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKeyDown);
+      previousFocus.current?.focus();
+    };
+  }, [isOpen, close]);
+
+  if (!isOpen || !settings) return null;
+
+  return (
+    <div
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-5"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="ClipVault settings"
+        className="animate-rise-in flex h-[620px] max-h-[calc(100vh-40px)] w-[900px] max-w-[calc(100vw-40px)] overflow-hidden rounded-2xl border border-line-strong bg-panel"
+      >
+        <div className="flex w-[208px] shrink-0 flex-col border-r border-line bg-panel-2">
+          <div className="flex items-center gap-2.5 px-4 pb-4 pt-4">
+            <Logo size={28} />
+            <div>
+              <p className="text-[13px] font-semibold">Settings</p>
+              <p className="font-mono text-[9px] uppercase tracking-[0.13em] text-subtle">
+                ClipVault
+              </p>
+            </div>
+          </div>
+          <nav className="flex-1 px-2" aria-label="Settings sections">
+            {tabs.map((entry) => {
+              const Icon = entry.icon;
+              const active = tab === entry.key;
+              return (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => setTab(entry.key)}
+                  className={`mb-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg border-l-2 px-2.5 text-[12.5px] transition-colors ${
+                    active
+                      ? "border-brand bg-brand-soft font-medium text-brand"
+                      : "border-transparent text-muted hover:bg-panel-3 hover:text-fg"
+                  }`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Icon size={14} strokeWidth={1.9} />
+                  {entry.label}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="border-t border-line px-4 py-3">
+            <p className="font-mono text-[9.5px] text-subtle">v{settings.version}</p>
+            <p className="mt-0.5 text-[9.5px] leading-tight text-subtle">
+              Local-first · Windows
+            </p>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-start gap-4 border-b border-line px-6 py-4">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
+                {tabTitles[tab].title}
+              </h2>
+              <p className="mt-0.5 text-[11.5px] text-muted">{tabTitles[tab].description}</p>
+            </div>
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={close}
+              className="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
+              aria-label="Close settings"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="scrollarea min-h-0 flex-1 overflow-y-auto px-6 py-4">
+            {tab === "general" ? <GeneralTab /> : null}
+            {tab === "ai" ? <AiTab /> : null}
+            {tab === "privacy" ? <PrivacyTab /> : null}
+            {tab === "about" ? <AboutTab /> : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 border-t border-line px-6 py-2.5 text-[9.5px] text-subtle">
+            <Check size={11} className="text-brand" />
+            Changes save automatically
+            <span className="ml-auto font-mono">Ctrl+, to reopen</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GeneralTab() {
+  const settings = useAppStore((state) => state.settings)!;
+  const saveSettings = useAppStore((state) => state.saveSettings);
+  const toast = useAppStore((state) => state.toast);
+  const [capturing, setCapturing] = useState(false);
+  const [shortcutDraft, setShortcutDraft] = useState(settings.overlayShortcut);
+  const [changingStorage, setChangingStorage] = useState(false);
+
+  useEffect(() => {
+    if (!capturing) setShortcutDraft(settings.overlayShortcut);
+  }, [settings.overlayShortcut, capturing]);
+
+  useEffect(() => {
+    if (!capturing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        setCapturing(false);
+        return;
+      }
+      if (["Control", "Alt", "Shift", "Meta"].includes(event.key)) return;
+      const modifiers: string[] = [];
+      if (event.ctrlKey) modifiers.push("Ctrl");
+      if (event.altKey) modifiers.push("Alt");
+      if (event.shiftKey) modifiers.push("Shift");
+      if (event.metaKey) modifiers.push("Meta");
+      const key = normalizeShortcutKey(event);
+      if (!key) return;
+      if (modifiers.length === 0) {
+        toast("info", "Add a modifier", "Use Alt, Ctrl or the Windows key in the shortcut.");
+        return;
+      }
+      const combination = [...modifiers, key].join("+");
+      setShortcutDraft(combination);
+      setCapturing(false);
+      void saveSettings({ overlayShortcut: combination });
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [capturing, saveSettings, toast]);
+
+  const changeStorage = async () => {
+    if (!api.isTauri) {
+      toast("info", "Desktop only", "Storage folders are picked in the ClipVault desktop app.");
+      return;
+    }
+    setChangingStorage(true);
+    try {
+      const selection = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: settings.storageRoot,
+        title: "Choose a ClipVault storage folder",
+      });
+      if (typeof selection === "string" && selection !== settings.storageRoot) {
+        await saveSettings({ storageRoot: selection });
+      }
+    } catch (error) {
+      toast("error", "Could not change storage", api.errorMessage(error));
+    } finally {
+      setChangingStorage(false);
+    }
+  };
+
+  const openStorage = async () => {
+    try {
+      await api.openStorageFolder();
+    } catch (error) {
+      toast("error", "Could not open the folder", api.errorMessage(error));
+    }
+  };
+
+  return (
+    <>
+      <SettingsSection title="Startup">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow
+            title="Launch ClipVault at login"
+            description="Start quietly in the tray so clipboard history survives a reboot."
+          >
+            <Switch
+              label="Launch at login"
+              checked={settings.autostart}
+              onChange={(checked) => void saveSettings({ autostart: checked }, { silent: true })}
+            />
+          </SettingRow>
+          <SettingRow
+            title="Start minimized"
+            description="Open the dashboard only when you click the tray icon."
+          >
+            <Switch
+              label="Start minimized"
+              checked={settings.startMinimized}
+              onChange={(checked) => void saveSettings({ startMinimized: checked }, { silent: true })}
+            />
+          </SettingRow>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Quick access">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow
+            title="Overlay shortcut"
+            description="Opens the search overlay from anywhere in Windows. Needs Alt, Ctrl or the Windows key."
+          >
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCapturing(true)}
+                className={`flex h-8 min-w-[122px] items-center justify-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
+                  capturing
+                    ? "border-brand bg-brand-soft text-brand"
+                    : "border-line-strong bg-panel text-fg hover:border-brand/50"
+                }`}
+              >
+                {capturing ? (
+                  <span className="animate-pulse">Press keys…</span>
+                ) : (
+                  <Keys parts={parseShortcutParts(shortcutDraft)} />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShortcutDraft("Alt+V");
+                  void saveSettings({ overlayShortcut: "Alt+V" });
+                }}
+                className="h-8 rounded-lg border border-line px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+              >
+                Reset
+              </button>
+            </div>
+          </SettingRow>
+        </div>
+        {capturing ? (
+          <p className="mt-1.5 text-[10.5px] text-brand">
+            Listening for the next key combination. Escape cancels.
+          </p>
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection title="Appearance">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow
+            title="Theme"
+            description="The quick-access overlay always stays dark."
+          >
+            <div className="flex rounded-lg border border-line bg-panel p-0.5">
+              {[
+                { value: "dark", label: "Dark", icon: Moon },
+                { value: "light", label: "Light", icon: Sun },
+                { value: "system", label: "System", icon: Laptop },
+              ].map((entry) => {
+                const Icon = entry.icon;
+                const active = settings.theme === entry.value;
+                return (
+                  <button
+                    key={entry.value}
+                    type="button"
+                    onClick={() => void saveSettings({ theme: entry.value }, { silent: true })}
+                    className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[10.5px] font-medium transition-colors ${
+                      active
+                        ? "bg-brand-soft text-brand"
+                        : "text-muted hover:bg-panel-2 hover:text-fg"
+                    }`}
+                    aria-pressed={active}
+                  >
+                    <Icon size={11} />
+                    {entry.label}
+                  </button>
+                );
+              })}
+            </div>
+          </SettingRow>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="History">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow
+            title="Retention"
+            description="Pinned clips are never pruned. Deleting media is permanent."
+          >
+            <select
+              value={settings.retentionDays ?? 0}
+              onChange={(event) =>
+                void saveSettings({ retentionDays: Number(event.target.value) }, { silent: true })
+              }
+              className="h-8 rounded-lg border border-line-strong bg-panel px-2 pr-7 text-[11.5px] outline-none focus:border-brand"
+              aria-label="Retention period"
+            >
+              <option value={0}>Keep forever</option>
+              <option value={7}>7 days</option>
+              <option value={30}>30 days</option>
+              <option value={90}>90 days</option>
+              <option value={180}>180 days</option>
+              <option value={365}>1 year</option>
+            </select>
+          </SettingRow>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Storage">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow
+            title="Storage folder"
+            description="Database and media live together. Changing this moves existing clips."
+            alignTop
+          >
+            <div className="flex flex-col items-end gap-1.5">
+              <span
+                className="max-w-[240px] truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-muted"
+                title={settings.storageRoot}
+              >
+                {settings.storageRoot}
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void openStorage()}
+                  className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  <FolderOpen size={11} />
+                  Open
+                </button>
+                <button
+                  type="button"
+                  disabled={changingStorage}
+                  onClick={() => void changeStorage()}
+                  className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+                >
+                  {changingStorage ? (
+                    <Loader2 size={11} className="animate-spin" />
+                  ) : (
+                    <FolderCog size={11} />
+                  )}
+                  Change…
+                </button>
+              </div>
+            </div>
+          </SettingRow>
+          <SettingRow title="Database file" description="SQLite with WAL mode and FTS5 search.">
+            <span
+              className="max-w-[250px] truncate font-mono text-[9.5px] text-subtle"
+              title={settings.dbPath}
+            >
+              {settings.dbPath}
+            </span>
+          </SettingRow>
+        </div>
+      </SettingsSection>
+    </>
+  );
+}
+
+function AiTab() {
+  const settings = useAppStore((state) => state.settings)!;
+  const saveSettings = useAppStore((state) => state.saveSettings);
+  const saveAiKey = useAppStore((state) => state.saveAiKey);
+  const removeAiKey = useAppStore((state) => state.removeAiKey);
+  const fetchModels = useAppStore((state) => state.fetchModels);
+  const setTab = useAppStore((state) => state.setSettingsTab);
+  const [keyDraft, setKeyDraft] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [savingKey, setSavingKey] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+
+  const activeModel = settings.aiModels.find((model) => model.id === settings.aiModel);
+  const fallbackModel = settings.aiModels.find(
+    (model) => model.id === settings.aiFallbackModel,
+  );
+
+  const connect = async () => {
+    if (keyDraft.trim().length < 20) return;
+    setSavingKey(true);
+    try {
+      const ok = await saveAiKey(keyDraft.trim());
+      if (ok) {
+        setKeyDraft("");
+        setShowKey(false);
+      }
+    } finally {
+      setSavingKey(false);
+    }
+  };
+
+  const refreshModels = async () => {
+    setFetching(true);
+    try {
+      await fetchModels();
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-5 flex items-start gap-3 rounded-xl border border-line bg-panel-2 p-3.5">
+        <span
+          className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+            settings.hasAiKey ? "bg-brand-soft text-brand" : "bg-amber-soft text-amber"
+          }`}
+        >
+          {settings.hasAiKey ? <Cloud size={17} strokeWidth={1.9} /> : <CloudOff size={17} strokeWidth={1.9} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[12.5px] font-semibold">
+            {settings.hasAiKey ? "Gemini is connected" : "No Gemini API key yet"}
+          </p>
+          <p className="mt-0.5 text-[11px] leading-[1.5] text-muted">
+            {settings.hasAiKey
+              ? "The key is stored in Windows Credential Manager — never in config files, the database or logs."
+              : "Local titles and categories work without a key. Gemini only adds a smarter second-tier title."}
+          </p>
+        </div>
+        {settings.hasAiKey ? (
+          <span className="flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[9.5px] font-medium text-brand">
+            <span className="size-1.5 rounded-full bg-brand" />
+            Connected
+          </span>
+        ) : null}
+      </div>
+
+      <SettingsSection title="API key">
+        <div className="rounded-xl border border-line bg-panel-2 p-3">
+          {confirmRemove ? (
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 text-[11.5px] text-muted">
+                Remove the saved Gemini key from Windows Credential Manager?
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  void removeAiKey();
+                  setConfirmRemove(false);
+                }}
+                className="rounded-md bg-danger px-2.5 py-1.5 text-[11px] font-semibold text-white"
+              >
+                Remove
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmRemove(false)}
+                className="rounded-md px-2 py-1.5 text-[11px] text-muted hover:bg-panel-3 hover:text-fg"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="gemini-key"
+                  className="text-[11px] font-medium text-muted"
+                >
+                  {settings.hasAiKey ? "Replace API key" : "Gemini API key"}
+                </label>
+                {settings.hasAiKey ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRemove(true)}
+                    className="text-[10.5px] font-medium text-danger transition-opacity hover:opacity-80"
+                  >
+                    Remove key
+                  </button>
+                ) : null}
+              </div>
+              <div className="mt-1.5 flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    id="gemini-key"
+                    type={showKey ? "text" : "password"}
+                    value={keyDraft}
+                    onChange={(event) => setKeyDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") void connect();
+                    }}
+                    placeholder={
+                      settings.hasAiKey ? "Paste a new key to replace the saved one" : "AIza…"
+                    }
+                    spellCheck={false}
+                    autoComplete="off"
+                    className="h-9 w-full rounded-lg border border-line-strong bg-panel px-2.5 pr-9 font-mono text-[11px] outline-none placeholder:font-sans placeholder:text-subtle focus:border-brand"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((value) => !value)}
+                    className="absolute right-1 top-1 grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
+                    aria-label={showKey ? "Hide API key" : "Show API key"}
+                  >
+                    {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={keyDraft.trim().length < 20 || savingKey}
+                  onClick={() => void connect()}
+                  className="flex h-9 items-center gap-1.5 rounded-lg bg-brand-strong px-3 text-[11.5px] font-semibold text-[#04211e] transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  {savingKey ? <Loader2 size={12} className="animate-spin" /> : null}
+                  {savingKey ? "Verifying…" : "Save & verify"}
+                </button>
+              </div>
+              <p className="mt-2 flex items-center gap-1.5 text-[10px] leading-[1.5] text-subtle">
+                <Lock size={10} className="shrink-0" />
+                The key is verified against the Gemini model list before it is stored.
+              </p>
+            </>
+          )}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Auto-titling">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow
+            title="Gemini smart titles"
+            description="After the local rule engine writes a title, Gemini may refine it and add tags. Runs in the background; the UI never waits."
+          >
+            <Switch
+              label="Gemini smart titles"
+              checked={settings.aiEnabled}
+              onChange={(checked) => void saveSettings({ aiEnabled: checked }, { silent: true })}
+            />
+          </SettingRow>
+          <SettingRow
+            title="Primary model"
+            description={activeModel?.description ?? "Load models after adding a key."}
+          >
+            <select
+              value={settings.aiModel}
+              onChange={(event) =>
+                void saveSettings({ aiModel: event.target.value }, { silent: true })
+              }
+              disabled={settings.aiModels.length === 0}
+              className="h-8 max-w-[220px] rounded-lg border border-line-strong bg-panel px-2 pr-7 text-[11px] outline-none focus:border-brand disabled:opacity-50"
+              aria-label="Primary Gemini model"
+            >
+              {settings.aiModels.length === 0 ? (
+                <option value={settings.aiModel}>{settings.aiModel}</option>
+              ) : (
+                settings.aiModels.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.displayName}
+                  </option>
+                ))
+              )}
+            </select>
+          </SettingRow>
+          <SettingRow
+            title="Fallback model"
+            description={fallbackModel?.description ?? "Used when the primary model is unavailable."}
+          >
+            <select
+              value={settings.aiFallbackModel}
+              onChange={(event) =>
+                void saveSettings({ aiFallbackModel: event.target.value }, { silent: true })
+              }
+              disabled={settings.aiModels.length === 0}
+              className="h-8 max-w-[220px] rounded-lg border border-line-strong bg-panel px-2 pr-7 text-[11px] outline-none focus:border-brand disabled:opacity-50"
+              aria-label="Fallback Gemini model"
+            >
+              {settings.aiModels.length === 0 ? (
+                <option value={settings.aiFallbackModel}>{settings.aiFallbackModel}</option>
+              ) : (
+                settings.aiModels.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.displayName}
+                  </option>
+                ))
+              )}
+            </select>
+          </SettingRow>
+        </div>
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void refreshModels()}
+            disabled={!settings.hasAiKey || fetching}
+            className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+          >
+            <RefreshCw size={11} className={fetching ? "animate-spin" : ""} />
+            Refresh model list
+          </button>
+          <span className="text-[10px] text-subtle">
+            {settings.aiModels.length} models available
+          </span>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Secret handling">
+        <div className="flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/[0.04] p-3">
+          <ShieldCheck size={16} className="shrink-0 text-rose-400" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11.5px] font-medium">
+              {settings.secretCloudPolicy === "metadata_only"
+                ? "Metadata-only cloud titles"
+                : "Cloud AI blocked for secrets"}
+            </p>
+            <p className="mt-0.5 text-[10.5px] leading-[1.5] text-muted">
+              {settings.secretCloudPolicy === "metadata_only"
+                ? "Only a redacted placeholder and source metadata can be sent. Raw values never leave this device."
+                : "Detected credentials are titled locally and never sent to Gemini."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTab("privacy")}
+            className="shrink-0 rounded-md border border-line px-2 py-1 text-[10px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+          >
+            Change
+          </button>
+        </div>
+      </SettingsSection>
+    </>
+  );
+}
+
+function PrivacyTab() {
+  const settings = useAppStore((state) => state.settings)!;
+  const saveSettings = useAppStore((state) => state.saveSettings);
+  const clearUnpinned = useAppStore((state) => state.clearUnpinned);
+  const clearAll = useAppStore((state) => state.clearAll);
+  const toast = useAppStore((state) => state.toast);
+  const refresh = useAppStore((state) => state.refresh);
+  const [appDraft, setAppDraft] = useState("");
+  const [backupBusy, setBackupBusy] = useState<"export" | "import" | null>(null);
+  const [backupNote, setBackupNote] = useState<string | null>(null);
+
+  const addExcludedApp = async () => {
+    const name = appDraft.trim();
+    if (!name) return;
+    if (settings.excludedApps.some((entry) => entry.toLowerCase() === name.toLowerCase())) {
+      setAppDraft("");
+      return;
+    }
+    setAppDraft("");
+    await saveSettings(
+      { excludedApps: [...settings.excludedApps, name] },
+      { silent: true },
+    );
+  };
+
+  const removeExcludedApp = async (name: string) => {
+    await saveSettings(
+      { excludedApps: settings.excludedApps.filter((entry) => entry !== name) },
+      { silent: true },
+    );
+  };
+
+  const exportArchive = async () => {
+    setBackupBusy("export");
+    try {
+      const defaultPath = `ClipVault-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      const path = api.isTauri
+        ? await save({
+            defaultPath,
+            title: "Export ClipVault backup",
+            filters: [{ name: "ClipVault backup", extensions: ["zip"] }],
+          })
+        : defaultPath;
+      if (!path) return;
+      const stats = await api.exportBackup(path);
+      setBackupNote(
+        `Exported ${stats.clips} clips and ${stats.mediaFiles} media files (${formatBytes(stats.bytes)}).`,
+      );
+      toast("success", "Backup created", stats.path);
+    } catch (error) {
+      toast("error", "Export failed", api.errorMessage(error));
+    } finally {
+      setBackupBusy(null);
+    }
+  };
+
+  const importArchive = async () => {
+    setBackupBusy("import");
+    try {
+      const selection = api.isTauri
+        ? await open({
+            multiple: false,
+            title: "Import a ClipVault backup",
+            filters: [{ name: "ClipVault backup", extensions: ["zip"] }],
+          })
+        : "ClipVault-backup-demo.zip";
+      if (typeof selection !== "string") return;
+      const stats = await api.importBackup(selection);
+      await refresh({ silent: true });
+      setBackupNote(`Restored ${stats.clips} clips and ${stats.mediaFiles} media files.`);
+      toast("success", "Backup restored", `${stats.clips} clips imported.`);
+    } catch (error) {
+      toast("error", "Import failed", api.errorMessage(error));
+    } finally {
+      setBackupBusy(null);
+    }
+  };
+
+  return (
+    <>
+      <SettingsSection
+        title="Secret Firewall"
+        description="Runs in Rust before any network call. This is not a prompt instruction — secrets are removed from the payload."
+      >
+        <div className="space-y-2">
+          {[
+            {
+              value: "block",
+              title: "Block cloud AI for secrets",
+              body: "Detected API keys, tokens, passwords, JWTs and private keys get local titles only. Nothing is sent.",
+            },
+            {
+              value: "metadata_only",
+              title: "Metadata-only AI titles",
+              body: "Send only a redacted placeholder plus source app, category and content shape. The raw value stays local.",
+            },
+          ].map((option) => {
+            const active = settings.secretCloudPolicy === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() =>
+                  void saveSettings(
+                    { secretCloudPolicy: option.value },
+                    { silent: true },
+                  )
+                }
+                className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                  active
+                    ? "border-brand/50 bg-brand-soft"
+                    : "border-line bg-panel-2 hover:border-line-strong"
+                }`}
+                aria-pressed={active}
+              >
+                <span
+                  className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-md ${
+                    active ? "bg-brand/15 text-brand" : "bg-panel-3 text-subtle"
+                  }`}
+                >
+                  {option.value === "block" ? (
+                    <ShieldCheck size={14} />
+                  ) : (
+                    <Cloud size={14} />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-[12px] font-semibold">
+                    {option.title}
+                    {option.value === "block" ? (
+                      <span className="rounded bg-brand/15 px-1 py-px text-[8.5px] font-semibold uppercase tracking-[0.08em] text-brand">
+                        Default
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-0.5 block text-[10.5px] leading-[1.5] text-muted">
+                    {option.body}
+                  </span>
+                </span>
+                <span
+                  className={`mt-1 grid size-4 shrink-0 place-items-center rounded-full border ${
+                    active ? "border-brand bg-brand text-[#04211e]" : "border-line-strong"
+                  }`}
+                >
+                  {active ? <Check size={10} strokeWidth={3} /> : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Password managers">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow
+            title="Respect exclusion flags"
+            description="Skip copies flagged by Windows as private or excluded from history and cloud sync."
+          >
+            <Switch
+              label="Respect exclusion flags"
+              checked={settings.respectPasswordManagers}
+              onChange={(checked) =>
+                void saveSettings({ respectPasswordManagers: checked }, { silent: true })
+              }
+            />
+          </SettingRow>
+          <SettingRow
+            title="Excluded applications"
+            description="Copies made in these apps are ignored entirely."
+            alignTop
+          >
+            <div className="max-w-[260px]">
+              <div className="flex flex-wrap justify-end gap-1">
+                {settings.excludedApps.map((app) => (
+                  <span
+                    key={app}
+                    className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-panel pl-2 pr-1 text-[10px] text-muted"
+                  >
+                    {app}
+                    <button
+                      type="button"
+                      onClick={() => void removeExcludedApp(app)}
+                      className="grid size-4 place-items-center rounded text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
+                      aria-label={`Remove ${app} from exclusions`}
+                    >
+                      <X size={9} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="mt-1.5 flex justify-end">
+                <input
+                  value={appDraft}
+                  onChange={(event) => setAppDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      void addExcludedApp();
+                    }
+                  }}
+                  placeholder="Add app, e.g. KeePassXC.exe"
+                  aria-label="Add excluded application"
+                  className="h-7 w-[208px] rounded-md border border-line bg-panel px-2 text-[10.5px] outline-none placeholder:text-subtle focus:border-brand"
+                />
+              </div>
+            </div>
+          </SettingRow>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Backup & restore">
+        <div className="rounded-xl border border-line bg-panel-2 p-3">
+          <div className="flex items-center gap-2">
+            <Database size={15} className="text-brand" />
+            <p className="min-w-0 flex-1 text-[11.5px] text-muted">
+              A ZIP with a manifest, clip rows and media. Your API key is never included.
+            </p>
+            <button
+              type="button"
+              disabled={backupBusy !== null}
+              onClick={() => void exportArchive()}
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+            >
+              {backupBusy === "export" ? (
+                <Loader2 size={11} className="animate-spin" />
+              ) : (
+                <ArrowDownToLine size={11} />
+              )}
+              Export
+            </button>
+            <button
+              type="button"
+              disabled={backupBusy !== null}
+              onClick={() => void importArchive()}
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+            >
+              {backupBusy === "import" ? (
+                <Loader2 size={11} className="animate-spin" />
+              ) : (
+                <ArrowUpFromLine size={11} />
+              )}
+              Import
+            </button>
+          </div>
+          {backupNote ? (
+            <p className="mt-2 border-t border-line pt-2 text-[10px] text-subtle">
+              {backupNote}
+            </p>
+          ) : null}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Danger zone">
+        <div className="rounded-xl border border-danger/25 bg-danger/[0.03] p-3">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11.5px] font-medium">Clear unpinned clips</p>
+              <p className="mt-0.5 text-[10.5px] leading-[1.5] text-muted">
+                Pinned clips and your Gemini key are kept.
+              </p>
+            </div>
+            <ConfirmAction
+              label="Clear unpinned"
+              confirmLabel="Delete unpinned"
+              onConfirm={() => void clearUnpinned()}
+            />
+          </div>
+          <div className="mt-3 flex items-center gap-3 border-t border-danger/15 pt-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11.5px] font-medium">Clear everything</p>
+              <p className="mt-0.5 text-[10.5px] leading-[1.5] text-muted">
+                Deletes every clip including pinned items and all stored media. This cannot be undone.
+              </p>
+            </div>
+            <ConfirmAction
+              label="Clear all"
+              confirmLabel="Delete everything"
+              onConfirm={() => void clearAll()}
+            />
+          </div>
+          <p className="mt-2 flex items-center gap-1.5 text-[9.5px] text-subtle">
+            <TriangleAlert size={10} />
+            An exported backup is the only way back after clearing.
+          </p>
+        </div>
+      </SettingsSection>
+    </>
+  );
+}
+
+function AboutTab() {
+  const settings = useAppStore((state) => state.settings)!;
+
+  return (
+    <>
+      <div className="flex items-start gap-4 rounded-xl border border-line bg-panel-2 p-4">
+        <Logo size={44} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className="text-[15px] font-semibold">ClipVault</h3>
+            <span className="rounded border border-line px-1.5 py-px font-mono text-[9px] text-subtle">
+              v{settings.version}
+            </span>
+          </div>
+          <p className="mt-1 max-w-[440px] text-[11.5px] leading-[1.6] text-muted">
+            A persistent, local-first clipboard manager for Windows. Native capture, two-tier
+            auto-titling, full-text search and a keyboard-first quick overlay — with a Secret
+            Firewall between your credentials and the cloud.
+          </p>
+        </div>
+      </div>
+
+      <SettingsSection title="Environment">
+        <div className="rounded-xl border border-line bg-panel-2 px-3">
+          <SettingRow title="Stack" description="Native Win32 clipboard listener with zero polling.">
+            <span className="font-mono text-[10.5px] text-muted">Tauri v2 · Rust · SQLite FTS5</span>
+          </SettingRow>
+          <SettingRow title="Database" description="WAL mode, checkpointed on exit.">
+            <span className="max-w-[260px] truncate font-mono text-[9.5px] text-subtle" title={settings.dbPath}>
+              {settings.dbPath}
+            </span>
+          </SettingRow>
+          <SettingRow title="Config" description="Non-secret settings only.">
+            <span className="max-w-[260px] truncate font-mono text-[9.5px] text-subtle" title={settings.configPath}>
+              {settings.configPath}
+            </span>
+          </SettingRow>
+          <SettingRow title="Storage" description="Database and media root.">
+            <span className="max-w-[260px] truncate font-mono text-[9.5px] text-subtle" title={settings.storageRoot}>
+              {settings.storageRoot}
+            </span>
+          </SettingRow>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Keyboard">
+        <div className="rounded-xl border border-line bg-panel-2 px-3 py-2">
+          {[
+            { label: "Search clips", keys: ["Ctrl", "K"] },
+            { label: "Open Quick Access", keys: parseShortcutParts(settings.overlayShortcut) },
+            { label: "Open settings", keys: ["Ctrl", ","] },
+            { label: "Copy selected clip", keys: ["Enter"] },
+            { label: "Move selection", keys: ["↑", "↓"] },
+            { label: "Paste from overlay", keys: ["↵"] },
+            { label: "Copy from overlay", keys: ["Shift", "↵"] },
+          ].map((entry, index) => (
+            <div
+              key={entry.label}
+              className={`flex items-center justify-between py-1.5 ${
+                index > 0 ? "border-t border-line" : ""
+              }`}
+            >
+              <span className="flex items-center gap-1.5 text-[11px] text-muted">
+                <Keyboard size={11} className="text-subtle" />
+                {entry.label}
+              </span>
+              <Keys parts={entry.keys} />
+            </div>
+          ))}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Privacy">
+        <div className="flex items-start gap-2.5 rounded-xl border border-brand/25 bg-brand-soft p-3">
+          <ShieldCheck size={15} className="mt-px shrink-0 text-brand" />
+          <p className="text-[10.5px] leading-[1.6] text-muted">
+            ClipVault stores everything on this machine. The only network requests are Gemini
+            title calls when you enable AI and add a key. The Secret Firewall strips credentials
+            in Rust before those requests are built. Backups never contain your API key.
+          </p>
+        </div>
+      </SettingsSection>
+    </>
+  );
+}
+
+function normalizeShortcutKey(event: KeyboardEvent): string | null {
+  const code = event.code;
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code;
+  const named: Record<string, string> = {
+    Space: "Space",
+    Enter: "Enter",
+    Tab: "Tab",
+    Backquote: "`",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Backslash: "\\",
+    Semicolon: ";",
+    Quote: "'",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    ArrowUp: "Up",
+    ArrowDown: "Down",
+    ArrowLeft: "Left",
+    ArrowRight: "Right",
+    Home: "Home",
+    End: "End",
+    PageUp: "PageUp",
+    PageDown: "PageDown",
+    Insert: "Insert",
+    Delete: "Delete",
+  };
+  return named[code] ?? null;
+}
