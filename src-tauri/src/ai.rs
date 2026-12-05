@@ -1,5 +1,5 @@
 use crate::classifier::gemini_client;
-use crate::classifier::local_rules::html_to_text;
+use crate::classifier::local_rules::{classify_text, html_to_text, SourceInfo};
 use crate::db::queries;
 use crate::models::ClipItem;
 use crate::state::AppState;
@@ -60,34 +60,62 @@ pub async fn enrich_clip(
     }
     .ok_or_else(|| "That clip no longer exists.".to_string())?;
 
-    if source.is_secret && policy != "metadata_only" {
+    let raw_content = match source.text_content.as_ref() {
+        Some(text) if !text.trim().is_empty() => text.clone(),
+        _ => source
+            .html_content
+            .as_deref()
+            .map(html_to_text)
+            .unwrap_or_default(),
+    };
+
+    if raw_content.trim().is_empty() {
+        return Err("This clip has no text content to title.".to_string());
+    }
+
+    // Re-scan immediately before the network call. This catches clips stored
+    // before a Firewall rule existed and anything a backup or import marked
+    // as non-secret incorrectly.
+    let detected = if source.is_secret {
+        None
+    } else {
+        Some(classify_text(
+            &raw_content,
+            SourceInfo {
+                app: source.source_app.as_deref(),
+                window: source.source_window.as_deref(),
+                url: source.source_url.as_deref(),
+            },
+        ))
+    };
+    let detected_secret = detected.as_ref().filter(|result| result.is_secret);
+    let is_secret = source.is_secret || detected_secret.is_some();
+
+    if is_secret && policy != "metadata_only" {
+        if let Some(secret_type) = detected_secret.and_then(|result| result.secret_type.as_deref()) {
+            let conn = state
+                .db
+                .lock()
+                .map_err(|_| "Database is busy.".to_string())?;
+            let _ = queries::mark_secret(&conn, clip_id, secret_type);
+        }
         return Err(
             "Secret Firewall: this clip contains a credential and will not be sent to Gemini."
                 .to_string(),
         );
     }
 
-    let content = if source.is_secret {
+    let content = if is_secret {
         let kind = source
             .secret_type
             .as_deref()
+            .or_else(|| detected_secret.and_then(|result| result.secret_type.as_deref()))
             .unwrap_or("secret")
             .to_uppercase();
         format!("[REDACTED_{kind}]")
     } else {
-        match source.text_content.as_ref() {
-            Some(text) if !text.trim().is_empty() => text.clone(),
-            _ => source
-                .html_content
-                .as_deref()
-                .map(html_to_text)
-                .unwrap_or_default(),
-        }
+        raw_content
     };
-
-    if content.trim().is_empty() {
-        return Err("This clip has no text content to title.".to_string());
-    }
 
     let generated =
         gemini_client::generate_title(&api_key, &model, &fallback_model, &source, &content).await?;

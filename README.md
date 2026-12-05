@@ -70,7 +70,7 @@ ClipVault takes the opposite approach.
 | 🖼️ | **More than text** | Captures text, HTML, links, code, images, and file groups. |
 | 🔎 | **Instant search** | Full-text search across titles, content, source apps, and tags. |
 | 📌 | **Pins, tags, filters** | Keep the important things close; filter by type, source, tag, or secret. |
-| 💾 | **Portable backup** | Export and import a ZIP with the database, media, pins, and copy counts. |
+| 💾 | **Encrypted backup** | Export an AES-256 ZIP with clip rows, tags, media, pins, and copy counts. |
 
 ## Screenshots
 
@@ -114,8 +114,9 @@ The Secret Firewall runs locally before a clip is stored or sent to an AI model.
 
 | Signal | Examples | Default behavior |
 |---|---|---|
-| API keys | Gemini, OpenAI, Groq, GitHub, AWS | Masked + blocked from cloud |
-| Tokens | JWTs, GitHub tokens | Masked + blocked from cloud |
+| API keys | Gemini, OpenAI, Groq, GitHub, AWS, Stripe, npm | Masked + blocked from cloud |
+| Tokens | JWTs, GitHub, Slack, Bearer, Google OAuth | Masked + blocked from cloud |
+| Passwords | Literal `password`/`secret`/`api_key` assignments | Masked + blocked from cloud |
 | Private keys | PEM private-key blocks | Masked + blocked from cloud |
 | Connection strings | PostgreSQL, MongoDB, MySQL, Redis, MSSQL | Masked + blocked from cloud |
 | Password managers | 1Password, Bitwarden, KeePassXC, Keeper, Dashlane, RoboForm | Skipped when the clipboard exposes a password-manager format |
@@ -286,9 +287,11 @@ clipvault/
 
 ### Backup and restore
 
-Open **Settings → Privacy & Data** to export a ZIP backup or import one. The archive
-contains a manifest, the database, and media files. Re-importing into another vault
-deduplicates matching clips and preserves pins and copy counts.
+Open **Settings → Privacy & Data**, set a backup password, then export. The archive is an
+AES-256 encrypted ZIP containing a manifest with clip rows, tags, and media files. The password
+is required to export and cannot be recovered, so store it somewhere safe. Re-importing
+into another vault deduplicates matching clips, re-scans imported text for secrets, and
+preserves pins and copy counts.
 
 ## Roadmap
 
@@ -298,7 +301,7 @@ deduplicates matching clips and preserves pins and copy counts.
 - [x] Secret Firewall with local masking
 - [x] Optional Gemini titling with fallback model
 - [x] First-run storage picker and storage migration
-- [x] ZIP backup and restore
+- [x] AES-256 encrypted backup and restore
 - [ ] Code signing for installers
 - [ ] Portable mode
 - [ ] Additional AI providers
@@ -314,8 +317,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Keep changes focused, add tests for backend behavior, and include a screenshot for UI
-changes. For security issues, please use GitHub's private security advisory instead of a
-public issue: **[Report a vulnerability](../../security/advisories/new)**.
+changes. For security issues, read [SECURITY.md](SECURITY.md) and use GitHub's private
+security advisory instead of a public issue: **[Report a vulnerability](../../security/advisories/new)**.
 
 ## License
 
@@ -336,5 +339,5 @@ Built with [Tauri](https://tauri.app/), [Rust](https://www.rust-lang.org/),
   <br />
   <sub>Built with Tauri, Rust, and React. Your clipboard stays yours.</sub>
   <br /><br />
-  <sub>If ClipCatch saves you a few seconds a day, a ⭐ helps other people find it.</sub>
+  <sub>If ClipVault saves you a few seconds a day, a ⭐ helps other people find it.</sub>
 </div>

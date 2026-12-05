@@ -31,6 +31,12 @@ pub fn has_exclusion_format(formats: &[u32]) -> bool {
             return true;
         }
         unsafe {
+            // Never read past the end of a clipboard block controlled by
+            // another process. A missing/short DWORD is treated as private.
+            let size = windows_sys::Win32::System::Memory::GlobalSize(handle as HGLOBAL);
+            if size < std::mem::size_of::<u32>() {
+                return true;
+            }
             let ptr = windows_sys::Win32::System::Memory::GlobalLock(handle as HGLOBAL);
             if ptr.is_null() {
                 return true;

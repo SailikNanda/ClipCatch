@@ -18,6 +18,11 @@ use std::sync::{Mutex, RwLock};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::ShortcutState;
 
+/// Milliseconds since the Unix epoch, used for every stored timestamp.
+pub fn now_ms() -> i64 {
+    (time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000) as i64
+}
+
 pub fn run() {
     let cfg = config::load_config();
     let paths = config::init_storage(&cfg.storage_root)
@@ -171,7 +176,7 @@ pub fn run() {
             tauri::WindowEvent::Focused(false) if window.label() == "overlay" => {
                 let state = window.app_handle().state::<AppState>();
                 let shown_at = state.overlay_shown_at.load(Ordering::SeqCst);
-                let now = chrono::Utc::now().timestamp_millis();
+                let now = crate::now_ms();
                 if now.saturating_sub(shown_at) > 350 {
                     state.overlay_target.store(0, Ordering::SeqCst);
                     let _ = window.hide();
@@ -250,7 +255,7 @@ fn show_overlay(app: &AppHandle) {
     state.overlay_target.store(target, Ordering::SeqCst);
     state
         .overlay_shown_at
-        .store(chrono::Utc::now().timestamp_millis(), Ordering::SeqCst);
+        .store(crate::now_ms(), Ordering::SeqCst);
 
     if let Some((left, top, width, height)) = context::win32_window::cursor_work_area() {
         if let Ok(scale) = window.scale_factor() {
@@ -285,7 +290,7 @@ fn prune_retention(app: &AppHandle, days: i64) {
     let Ok(paths) = state.paths.lock().map(|paths| paths.clone()) else {
         return;
     };
-    let before = chrono::Utc::now().timestamp_millis() - days * 86_400_000;
+    let before = crate::now_ms() - days * 86_400_000;
     let removed = {
         let Ok(conn) = state.db.lock() else {
             return;

@@ -31,14 +31,14 @@ impl AppState {
     }
 
     pub fn mark_self_write(&self, hash: Option<String>) {
-        let now = chrono::Utc::now().timestamp_millis();
+        let now = crate::now_ms();
         if let Ok(mut guard) = self.ignore_next.lock() {
             *guard = Some(SelfWrite { hash, at: now });
         }
     }
 
     pub fn consume_self_write(&self, hash: &str) -> bool {
-        let now = chrono::Utc::now().timestamp_millis();
+        let now = crate::now_ms();
         let Ok(mut guard) = self.ignore_next.lock() else {
             return false;
         };

@@ -179,6 +179,11 @@ export function secretTypeLabel(type: string | null): string {
     private_key: "Private key",
     database_uri: "Database connection URI",
     password: "Password",
+    bearer_token: "Bearer token",
+    stripe_key: "Stripe key",
+    slack_token: "Slack token",
+    npm_token: "npm token",
+    google_oauth_token: "Google OAuth token",
   };
   if (!type) return "Secret";
   return labels[type] ?? type.replace(/_/g, " ");

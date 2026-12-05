@@ -1,6 +1,6 @@
 #![cfg(windows)]
 
-use crate::classifier::html_to_text;
+use crate::classifier::{clean_source_url, html_to_text};
 use crate::clipboard::exclusions;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::HGLOBAL;
@@ -9,6 +9,15 @@ pub const CF_UNICODETEXT: u32 = 13;
 pub const CF_HDROP: u32 = 15;
 const CF_DIB: u32 = 8;
 const CF_DIBV5: u32 = 17;
+
+/// Clipboard payloads come from other applications and are untrusted. These
+/// caps keep a malicious or accidental multi-gigabyte copy from exhausting
+/// memory before the UI can show a size warning.
+const MAX_TEXT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_HTML_BYTES: usize = 8 * 1024 * 1024;
+const MAX_FILES: usize = 1_000;
+const MAX_FILE_PATH_UNITS: u32 = 32_768;
+const MAX_IMAGE_PIXELS: u64 = 40_000_000;
 
 #[derive(Debug, Clone, Default)]
 pub struct RawCapture {
@@ -146,6 +155,7 @@ unsafe fn read_unicode_text() -> Option<String> {
     if size < 2 {
         return None;
     }
+    let size = size.min(MAX_TEXT_BYTES);
     let pointer = windows_sys::Win32::System::Memory::GlobalLock(handle as HGLOBAL);
     if pointer.is_null() {
         return None;
@@ -177,9 +187,9 @@ unsafe fn read_files() -> Option<Vec<String>> {
         return None;
     }
     let mut files = Vec::new();
-    for index in 0..count {
+    for index in 0..count.min(MAX_FILES as u32) {
         let length = DragQueryFileW(handle, index, std::ptr::null_mut(), 0);
-        if length == 0 {
+        if length == 0 || length > MAX_FILE_PATH_UNITS {
             continue;
         }
         let mut buffer = vec![0u16; (length as usize) + 1];
@@ -213,6 +223,7 @@ unsafe fn read_html(format: u32) -> Option<HtmlPayload> {
     if size == 0 {
         return None;
     }
+    let size = size.min(MAX_HTML_BYTES);
     let pointer = windows_sys::Win32::System::Memory::GlobalLock(handle as HGLOBAL);
     if pointer.is_null() {
         return None;
@@ -225,8 +236,7 @@ unsafe fn read_html(format: u32) -> Option<HtmlPayload> {
     let source_url = header
         .lines()
         .find_map(|line| line.trim().strip_prefix("SourceURL:"))
-        .map(|value| value.trim().to_string())
-        .filter(|value| value.starts_with("http://") || value.starts_with("https://"));
+        .and_then(clean_source_url);
 
     let start = header_value(&header, "StartFragment")
         .or_else(|| header_value(&header, "StartHTML"))
@@ -261,8 +271,14 @@ fn read_image() -> Option<ClipboardImage> {
     }
     let width = u32::try_from(image.width).ok()?;
     let height = u32::try_from(image.height).ok()?;
+    if (width as u64) * (height as u64) > MAX_IMAGE_PIXELS {
+        return None;
+    }
     let bytes = image.bytes.into_owned();
-    if bytes.len() != (width as usize) * (height as usize) * 4 {
+    let expected = (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(4)?;
+    if bytes.len() != expected {
         return None;
     }
     Some(ClipboardImage {

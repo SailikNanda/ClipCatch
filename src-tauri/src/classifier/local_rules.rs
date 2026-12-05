@@ -40,6 +40,22 @@ static PRIVATE_KEY: Lazy<Regex> =
 static DB_URI: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)\b(?:postgres(?:ql)?|mongodb(?:\+srv)?|mysql|redis|mssql)://[^\s]+").unwrap()
 });
+static BEARER_TOKEN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}").unwrap()
+});
+static STRIPE_KEY: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}").unwrap());
+static SLACK_TOKEN: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"xox[baprs]-[A-Za-z0-9-]{10,}").unwrap());
+static NPM_TOKEN: Lazy<Regex> = Lazy::new(|| Regex::new(r"npm_[A-Za-z0-9]{30,}").unwrap());
+static GOOGLE_OAUTH: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"ya29\.[A-Za-z0-9_\-]{20,}").unwrap());
+static PASSWORD_ASSIGNMENT: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r#"(?i)(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key)\s*[:=]\s*["']?([^\s"'<>]{8,})"#,
+    )
+    .unwrap()
+});
 static EMAIL: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$").unwrap()
 });
@@ -172,6 +188,21 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             secret_type: Some("aws_access_key".to_string()),
         };
     }
+    if STRIPE_KEY.is_match(&sample) {
+        return secret("Stripe Key", "stripe_key", &context_lower, &app);
+    }
+    if SLACK_TOKEN.is_match(&sample) {
+        return secret("Slack Token", "slack_token", &context_lower, &app);
+    }
+    if NPM_TOKEN.is_match(&sample) {
+        return secret("npm Token", "npm_token", &context_lower, &app);
+    }
+    if GOOGLE_OAUTH.is_match(&sample) {
+        return secret("Google OAuth Token", "google_oauth_token", &context_lower, &app);
+    }
+    if BEARER_TOKEN.is_match(&sample) {
+        return secret("Bearer Token", "bearer_token", &context_lower, &app);
+    }
     if DB_URI.is_match(&sample) {
         return Classification {
             title: with_source("Database Connection URI", &fallback_context(&app, &window_clean)),
@@ -179,6 +210,9 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             is_secret: true,
             secret_type: Some("database_uri".to_string()),
         };
+    }
+    if has_literal_password(&sample) {
+        return secret("Password", "password", &context_lower, &app);
     }
 
     // ---- URLs ----
@@ -455,6 +489,44 @@ fn detect_code(text: &str, window: &str) -> Option<(String, Option<String>)> {
     None
 }
 
+/// Matches `password = "..."`-style assignments while ignoring templates and
+/// environment lookups. This is deliberately broader than a provider regex:
+/// the cost of a false positive is a local-only title, while the cost of a
+/// false negative is a credential leaving the machine.
+fn has_literal_password(text: &str) -> bool {
+    PASSWORD_ASSIGNMENT.captures_iter(text).any(|capture| {
+        capture
+            .get(1)
+            .map(|value| is_literal_secret(value.as_str()))
+            .unwrap_or(false)
+    })
+}
+
+fn is_literal_secret(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    let placeholder_prefixes = [
+        "$", "{", "<", "[", "%", "process.", "os.", "env.", "getenv", "config.", "secrets.",
+        "vault.", "op://", "your_", "your-", "example", "placeholder", "changeme",
+    ];
+    if placeholder_prefixes
+        .iter()
+        .any(|prefix| lower.starts_with(prefix))
+    {
+        return false;
+    }
+    let exact = [
+        "password",
+        "passwd",
+        "secret",
+        "null",
+        "none",
+        "undefined",
+        "true",
+        "false",
+    ];
+    !exact.contains(&lower.as_str())
+}
+
 fn looks_codey(text: &str) -> bool {
     let lines = text.lines().count();
     let has_braces = text.matches('{').count() >= 1 && text.matches('}').count() >= 1;
@@ -561,6 +633,22 @@ fn truncate(value: &str, max_chars: usize) -> String {
     result
 }
 
+/// Keeps only http(s) URLs and removes credentials, query strings and
+/// fragments. Password-reset links and OAuth callbacks often carry tokens in
+/// the query; source URLs are stored, exported and sent as AI context, so they
+/// must not carry those tokens with them.
+pub fn clean_source_url(value: &str) -> Option<String> {
+    let mut url = Url::parse(value.trim()).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.set_query(None);
+    url.set_fragment(None);
+    Some(url.to_string())
+}
+
 pub fn html_to_text(html: &str) -> String {
     let without_tags = HTML_TAG.replace_all(html, " ");
     collapse_whitespace(
@@ -626,6 +714,53 @@ mod tests {
             source("code.exe", "config - Visual Studio Code"),
         );
         assert_eq!(result.title, "Database Connection URI — VS Code");
+    }
+
+    #[test]
+    fn generic_passwords_and_provider_tokens_are_secrets() {
+        let result = classify_text(
+            "DB_PASSWORD=hunter2!2026",
+            source("code.exe", "config - Visual Studio Code"),
+        );
+        assert!(result.is_secret);
+        assert_eq!(result.secret_type.as_deref(), Some("password"));
+
+        let result = classify_text(
+            "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
+            source("code.exe", "client.ts - Visual Studio Code"),
+        );
+        assert_eq!(result.secret_type.as_deref(), Some("bearer_token"));
+
+        let stripe = format!("sk_live_{}", "a".repeat(24));
+        let result = classify_text(&stripe, source("chrome.exe", "Stripe Dashboard"));
+        assert_eq!(result.secret_type.as_deref(), Some("stripe_key"));
+
+        let slack = format!("xoxb-{}-{}", "1".repeat(12), "a".repeat(12));
+        let result = classify_text(&slack, source("slack.exe", "Slack"));
+        assert_eq!(result.secret_type.as_deref(), Some("slack_token"));
+    }
+
+    #[test]
+    fn source_urls_drop_credentials_and_query_tokens() {
+        assert_eq!(
+            clean_source_url("https://user:pass@example.com/article?token=secret#section")
+                .as_deref(),
+            Some("https://example.com/article")
+        );
+        assert_eq!(clean_source_url("javascript:alert(1)"), None);
+    }
+
+    #[test]
+    fn password_placeholders_are_not_secrets() {
+        for text in [
+            "password = process.env.DB_PASSWORD",
+            "password: ${DB_PASSWORD}",
+            "password: <password>",
+            "password = \"your_password\"",
+        ] {
+            let result = classify_text(text, source("code.exe", "config.ts - Visual Studio Code"));
+            assert!(!result.is_secret, "{text} should not be classified as a secret");
+        }
     }
 
     #[test]

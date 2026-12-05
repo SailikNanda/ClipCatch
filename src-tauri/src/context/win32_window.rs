@@ -42,6 +42,10 @@ pub fn focus_window(hwnd: isize) -> bool {
     unsafe { IsWindow(hwnd) != 0 && SetForegroundWindow(hwnd) != 0 }
 }
 
+pub fn is_foreground(hwnd: isize) -> bool {
+    hwnd != 0 && unsafe { GetForegroundWindow() == hwnd }
+}
+
 pub fn cursor_work_area() -> Option<(i32, i32, i32, i32)> {
     unsafe {
         let mut point = POINT { x: 0, y: 0 };

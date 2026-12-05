@@ -306,6 +306,16 @@ pub fn apply_ai_title(
     Ok(())
 }
 
+/// Persist a secret detected at send time so later AI requests and exports
+/// treat the clip as sensitive even if it was stored before the rule existed.
+pub fn mark_secret(conn: &Connection, id: i64, secret_type: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE clips SET is_secret = 1, secret_type = ?1 WHERE id = ?2",
+        params![secret_type, id],
+    )?;
+    Ok(())
+}
+
 fn get_tags(conn: &Connection, clip_id: i64) -> rusqlite::Result<Vec<String>> {
     let mut stmt = conn.prepare(
         "SELECT t.name FROM tags t JOIN clip_tags ct ON ct.tag_id = t.id WHERE ct.clip_id = ?1 ORDER BY t.name",

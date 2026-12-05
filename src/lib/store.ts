@@ -624,6 +624,13 @@ async function bindEvents(
   await api.onEvent<unknown>("open-settings", () => {
     set({ settingsOpen: true, settingsTab: "general" });
   });
+  await api.onEvent<unknown>("paste-failed", () => {
+    get().toast(
+      "info",
+      "Clip is on your clipboard",
+      "ClipVault could not focus the previous app. Press Ctrl+V to paste it.",
+    );
+  });
   await api.onEvent<unknown>("main-opened", () => {
     set((state) => ({ focusPulse: state.focusPulse + 1 }));
     scheduleRefresh(get);

@@ -146,14 +146,14 @@ export async function openStorageFolder(): Promise<void> {
   return invoke("open_storage_folder");
 }
 
-export async function exportBackup(path: string): Promise<BackupStats> {
-  if (!isTauri) return mock.exportBackup(path);
-  return invoke<BackupStats>("export_backup", { path });
+export async function exportBackup(path: string, password?: string): Promise<BackupStats> {
+  if (!isTauri) return mock.exportBackup(path, password);
+  return invoke<BackupStats>("export_backup", { path, password: password ?? null });
 }
 
-export async function importBackup(path: string): Promise<BackupStats> {
-  if (!isTauri) return mock.importBackup(path);
-  return invoke<BackupStats>("import_backup", { path });
+export async function importBackup(path: string, password?: string): Promise<BackupStats> {
+  if (!isTauri) return mock.importBackup(path, password);
+  return invoke<BackupStats>("import_backup", { path, password: password ?? null });
 }
 
 export async function onEvent<T>(

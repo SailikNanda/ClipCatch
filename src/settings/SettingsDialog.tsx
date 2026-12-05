@@ -723,6 +723,8 @@ function PrivacyTab() {
   const [appDraft, setAppDraft] = useState("");
   const [backupBusy, setBackupBusy] = useState<"export" | "import" | null>(null);
   const [backupNote, setBackupNote] = useState<string | null>(null);
+  const [backupPassword, setBackupPassword] = useState("");
+  const [showBackupPassword, setShowBackupPassword] = useState(false);
 
   const addExcludedApp = async () => {
     const name = appDraft.trim();
@@ -746,6 +748,15 @@ function PrivacyTab() {
   };
 
   const exportArchive = async () => {
+    const password = backupPassword.trim();
+    if (password.length < 8) {
+      toast(
+        "error",
+        "Add a backup password",
+        "Use at least 8 characters. The password encrypts the export and cannot be recovered.",
+      );
+      return;
+    }
     setBackupBusy("export");
     try {
       const defaultPath = `ClipVault-backup-${new Date().toISOString().slice(0, 10)}.zip`;
@@ -757,11 +768,11 @@ function PrivacyTab() {
           })
         : defaultPath;
       if (!path) return;
-      const stats = await api.exportBackup(path);
+      const stats = await api.exportBackup(path, password);
       setBackupNote(
-        `Exported ${stats.clips} clips and ${stats.mediaFiles} media files (${formatBytes(stats.bytes)}).`,
+        `Encrypted backup: ${stats.clips} clips and ${stats.mediaFiles} media files (${formatBytes(stats.bytes)}).`,
       );
-      toast("success", "Backup created", stats.path);
+      toast("success", "Encrypted backup created", stats.path);
     } catch (error) {
       toast("error", "Export failed", api.errorMessage(error));
     } finally {
@@ -780,12 +791,17 @@ function PrivacyTab() {
           })
         : "ClipVault-backup-demo.zip";
       if (typeof selection !== "string") return;
-      const stats = await api.importBackup(selection);
+      const stats = await api.importBackup(selection, backupPassword.trim() || undefined);
       await refresh({ silent: true });
       setBackupNote(`Restored ${stats.clips} clips and ${stats.mediaFiles} media files.`);
       toast("success", "Backup restored", `${stats.clips} clips imported.`);
     } catch (error) {
-      toast("error", "Import failed", api.errorMessage(error));
+      const message = api.errorMessage(error);
+      if (message.toLowerCase().includes("encrypted")) {
+        toast("error", "Password required", message);
+      } else {
+        toast("error", "Import failed", message);
+      }
     } finally {
       setBackupBusy(null);
     }
@@ -925,10 +941,43 @@ function PrivacyTab() {
 
       <SettingsSection title="Backup & restore">
         <div className="rounded-xl border border-line bg-panel-2 p-3">
-          <div className="flex items-center gap-2">
+          <div className="mb-3">
+            <label
+              htmlFor="backup-password"
+              className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-subtle"
+            >
+              <Lock size={11} />
+              Backup password
+            </label>
+            <div className="flex h-8 items-center gap-2 rounded-lg border border-line bg-panel px-2 focus-within:border-brand">
+              <input
+                id="backup-password"
+                type={showBackupPassword ? "text" : "password"}
+                value={backupPassword}
+                onChange={(event) => setBackupPassword(event.target.value)}
+                autoComplete="new-password"
+                maxLength={128}
+                placeholder="At least 8 characters"
+                className="min-w-0 flex-1 bg-transparent text-[11px] outline-none placeholder:text-subtle"
+              />
+              <button
+                type="button"
+                onClick={() => setShowBackupPassword((value) => !value)}
+                className="grid size-5 place-items-center rounded text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
+                aria-label={showBackupPassword ? "Hide backup password" : "Show backup password"}
+              >
+                {showBackupPassword ? <EyeOff size={11} /> : <Eye size={11} />}
+              </button>
+            </div>
+            <p className="mt-1 text-[9.5px] leading-[1.5] text-subtle">
+              Exports are AES-256 encrypted with this password. It is required to export and
+              cannot be recovered. Your Gemini API key is never included.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 border-t border-line pt-3">
             <Database size={15} className="text-brand" />
             <p className="min-w-0 flex-1 text-[11.5px] text-muted">
-              A ZIP with a manifest, clip rows and media. Your API key is never included.
+              A ZIP with a manifest, clip rows and media.
             </p>
             <button
               type="button"

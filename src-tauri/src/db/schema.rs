@@ -87,7 +87,6 @@ CREATE TRIGGER IF NOT EXISTS clips_au AFTER UPDATE ON clips BEGIN
             COALESCE(new.source_window, ''), COALESCE(new.source_url, ''), new.category);
 END;
 
-PRAGMA user_version = 1;
 "#;
 
 pub fn open(path: &std::path::Path) -> Result<Connection> {
@@ -97,13 +96,26 @@ pub fn open(path: &std::path::Path) -> Result<Connection> {
     let conn = Connection::open(path)?;
     conn.busy_timeout(std::time::Duration::from_millis(4000))?;
     conn.execute_batch(SCHEMA)?;
+    migrate(&conn)?;
     Ok(conn)
 }
 
 pub fn open_in_memory() -> Result<Connection> {
     let conn = Connection::open_in_memory()?;
     conn.execute_batch(SCHEMA)?;
+    migrate(&conn)?;
     Ok(conn)
+}
+
+/// Schema v1 is the baseline. Keep future migrations additive and only bump
+/// `user_version` after the corresponding statements succeed, so reopening an
+/// old database never rewinds the version.
+fn migrate(conn: &Connection) -> Result<()> {
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if version < 1 {
+        conn.execute_batch("PRAGMA user_version = 1;")?;
+    }
+    Ok(())
 }
 
 pub fn checkpoint(conn: &Connection) -> Result<()> {
@@ -114,6 +126,17 @@ pub fn checkpoint(conn: &Connection) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migrate_does_not_rewind_user_version() {
+        let conn = open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA user_version = 7;").unwrap();
+        migrate(&conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 7);
+    }
 
     #[test]
     fn schema_bootstraps_fts() {

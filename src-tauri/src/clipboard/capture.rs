@@ -63,7 +63,7 @@ pub fn handle_update(app: &AppHandle) {
         return;
     };
 
-    let now = chrono::Utc::now().timestamp_millis();
+    let now = crate::now_ms();
     if state.consume_self_write(&prepared.hash) {
         return;
     }

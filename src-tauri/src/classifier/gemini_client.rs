@@ -11,6 +11,10 @@ static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .user_agent("ClipVault/0.1 (Windows clipboard manager)")
+        // The API key travels in a custom header. Never follow a redirect to a
+        // different origin, and never fall back to plain HTTP.
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
         .build()
         .expect("reqwest client")
 });

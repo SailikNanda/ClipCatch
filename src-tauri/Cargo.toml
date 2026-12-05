@@ -22,7 +22,7 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["sync", "time", "rt-multi-thread", "macros"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 sha2 = "0.10"
 hex = "0.4"
@@ -30,11 +30,12 @@ regex = "1"
 once_cell = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 keyring = { version = "3", features = ["windows-native"] }
-chrono = { version = "0.4", features = ["serde"] }
+time = { version = "0.3", features = ["formatting", "local-offset"] }
 arboard = "3"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate", "aes-crypto"] }
 base64 = "0.22"
 url = "2"
+ammonia = "4.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.52", features = [

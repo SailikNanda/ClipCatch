@@ -1,4 +1,4 @@
-use crate::config::StoragePaths;
+use crate::classifier::local_rules::{classify_text, clean_source_url, html_to_text, SourceInfo};
 use crate::models::BackupStats;
 use crate::state::AppState;
 use rusqlite::{params, Connection};
@@ -7,8 +7,19 @@ use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::Path;
+use zip::read::ZipFile;
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zip::{AesMode, CompressionMethod, ZipArchive, ZipWriter};
+
+const BACKUP_FORMAT_VERSION: u32 = 1;
+const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_BACKUP_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES: usize = 20_000;
+const MAX_MEDIA_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_TOTAL_MEDIA_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_CLIPS: usize = 50_000;
+const MAX_CLIP_TEXT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CLIP_HTML_CHARS: usize = 1_000_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,7 +60,20 @@ struct BackupClip {
 pub fn export_backup(
     state: &AppState,
     dest_path: &str,
+    password: Option<&str>,
 ) -> Result<BackupStats, String> {
+    let password = password.map(str::trim).filter(|value| !value.is_empty());
+    let Some(password) = password else {
+        return Err("Backups must be encrypted. Set a password with at least 8 characters.".to_string());
+    };
+    let password_chars = password.chars().count();
+    if password_chars < 8 {
+        return Err("Use a backup password with at least 8 characters.".to_string());
+    }
+    if password_chars > 128 {
+        return Err("Use a backup password no longer than 128 characters.".to_string());
+    }
+
     let clips = {
         let conn = state
             .db
@@ -65,7 +89,7 @@ pub fn export_backup(
     if dest.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("zip")) != Some(true) {
         dest.set_extension("zip");
     }
-    if let Some(parent) = dest.parent() {
+    if let Some(parent) = dest.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         fs::create_dir_all(parent).map_err(|e| format!("Unable to create backup folder: {e}"))?;
     }
 
@@ -77,8 +101,8 @@ pub fn export_backup(
 
     let manifest = BackupManifest {
         format: "clipvault-backup".to_string(),
-        version: 1,
-        exported_at: chrono::Utc::now().to_rfc3339(),
+        version: BACKUP_FORMAT_VERSION,
+        exported_at: rfc3339_now(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         clips: clips.clone(),
     };
@@ -87,7 +111,9 @@ pub fn export_backup(
 
     let file = File::create(&dest).map_err(|e| format!("Unable to create backup file: {e}"))?;
     let mut zip = ZipWriter::new(file);
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default()
+        .compression_method(CompressionMethod::Deflated)
+        .with_aes_encryption(AesMode::Aes256, password);
 
     zip.start_file("manifest.json", options)
         .map_err(|e| format!("Unable to write backup manifest: {e}"))?;
@@ -137,29 +163,41 @@ pub fn export_backup(
 pub fn import_backup(
     state: &AppState,
     source_path: &str,
+    password: Option<&str>,
 ) -> Result<BackupStats, String> {
+    let password = password.map(str::trim).filter(|value| !value.is_empty());
     let path = Path::new(source_path.trim());
     if !path.exists() {
         return Err("That backup file does not exist.".to_string());
     }
     let bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if bytes > MAX_BACKUP_BYTES {
+        return Err("This backup file is larger than ClipVault can import.".to_string());
+    }
     let mut archive =
         ZipArchive::new(File::open(path).map_err(|e| format!("Unable to open backup: {e}"))?)
             .map_err(|_| "That file is not a valid ClipVault ZIP backup.".to_string())?;
+    if archive.len() > MAX_ARCHIVE_ENTRIES {
+        return Err("This backup contains too many archive entries.".to_string());
+    }
 
-    let manifest: BackupManifest = {
-        let mut entry = archive
-            .by_name("manifest.json")
-            .map_err(|_| "The backup is missing its manifest.json.".to_string())?;
-        let mut raw = String::new();
-        entry
-            .read_to_string(&mut raw)
-            .map_err(|e| format!("Unable to read backup manifest: {e}"))?;
-        serde_json::from_str(&raw)
-            .map_err(|_| "The backup manifest is malformed.".to_string())?
-    };
+    let manifest_bytes = read_entry(
+        &mut archive,
+        "manifest.json",
+        password,
+        MAX_MANIFEST_BYTES,
+        "The backup manifest",
+    )?;
+    let manifest: BackupManifest = serde_json::from_slice(&manifest_bytes)
+        .map_err(|_| "The backup manifest is malformed.".to_string())?;
     if manifest.format != "clipvault-backup" {
         return Err("That ZIP is not a ClipVault backup.".to_string());
+    }
+    if manifest.version == 0 || manifest.version > BACKUP_FORMAT_VERSION {
+        return Err("This backup was created by a newer ClipVault version.".to_string());
+    }
+    if manifest.clips.len() > MAX_CLIPS {
+        return Err("This backup contains more clips than ClipVault can import.".to_string());
     }
 
     let paths = state
@@ -169,6 +207,7 @@ pub fn import_backup(
         .clone();
 
     let mut media_files = 0i64;
+    let mut total_media_bytes = 0u64;
     let mut restored_media: HashSet<String> = HashSet::new();
     for clip in &manifest.clips {
         for relative in [clip.media_path.as_deref(), clip.thumb_path.as_deref()]
@@ -185,18 +224,30 @@ pub fn import_backup(
                 media_files += 1;
                 continue;
             }
-            let mut entry = match archive.by_name(&relative.replace('\\', "/")) {
-                Ok(entry) => entry,
-                Err(_) => continue,
+            let archive_name = relative.replace('\\', "/");
+            let data = match read_entry(
+                &mut archive,
+                &archive_name,
+                password,
+                MAX_MEDIA_BYTES,
+                "A media file",
+            ) {
+                Ok(data) => data,
+                Err(error) if error.contains("missing") => continue,
+                Err(error) => return Err(error),
             };
-            let mut data = Vec::new();
-            if entry.read_to_end(&mut data).is_ok() && !data.is_empty() {
-                if let Some(parent) = target.parent() {
-                    let _ = fs::create_dir_all(parent);
-                }
-                if fs::write(&target, &data).is_ok() {
-                    media_files += 1;
-                }
+            if data.is_empty() {
+                continue;
+            }
+            total_media_bytes = total_media_bytes.saturating_add(data.len() as u64);
+            if total_media_bytes > MAX_TOTAL_MEDIA_BYTES {
+                return Err("This backup expands to more media than ClipVault can import.".to_string());
+            }
+            if let Some(parent) = target.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            if fs::write(&target, &data).is_ok() {
+                media_files += 1;
             }
         }
     }
@@ -211,9 +262,43 @@ pub fn import_backup(
     let mut inserted = 0i64;
 
     for clip in &manifest.clips {
-        if clip.content_hash.trim().is_empty() || !valid_content_type(&clip.content_type) {
+        if clip.content_hash.trim().is_empty()
+            || clip.content_hash.len() > 128
+            || !clip.content_hash.chars().all(|c| c.is_ascii_hexdigit())
+            || !valid_content_type(&clip.content_type)
+        {
             continue;
         }
+        if clip
+            .text_content
+            .as_deref()
+            .map(|value| value.len() > MAX_CLIP_TEXT_BYTES)
+            .unwrap_or(false)
+            || clip
+                .html_content
+                .as_deref()
+                .map(|value| value.chars().count() > MAX_CLIP_HTML_CHARS)
+                .unwrap_or(false)
+        {
+            continue;
+        }
+
+        // Never trust the manifest's is_secret flag. A backup can be edited
+        // before import; re-scan so an unmarked credential cannot reach Gemini.
+        let (is_secret, secret_type) = imported_secret(clip);
+        let text_content = clip.text_content.clone();
+        let char_count = text_content
+            .as_deref()
+            .map(|value| value.chars().count() as i64)
+            .unwrap_or(clip.char_count.max(0));
+        let title = {
+            let trimmed = clip.title.trim();
+            if trimmed.is_empty() {
+                "Imported clip".to_string()
+            } else {
+                trimmed.chars().take(160).collect()
+            }
+        };
         let title_source = match clip.title_source.as_str() {
             "ai" | "user" => clip.title_source.clone(),
             _ => "local".to_string(),
@@ -230,6 +315,9 @@ pub fn import_backup(
         let thumb_path = clip.thumb_path.clone().filter(|p| {
             is_safe_media_path(p) && paths.resolve(p).map(|f| f.exists()).unwrap_or(false)
         });
+        let now = crate::now_ms();
+        let created_at = clip.created_at.clamp(0, now + 86_400_000);
+        let last_copied_at = clip.last_copied_at.clamp(0, now + 86_400_000);
 
         let changed = tx
             .execute(
@@ -239,29 +327,25 @@ pub fn import_backup(
                     source_window, source_url, is_pinned, copy_count, created_at, last_copied_at
                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
                 params![
-                    clip.content_hash,
+                    clip.content_hash.trim(),
                     clip.content_type,
-                    clip.text_content,
+                    text_content,
                     clip.html_content,
                     media_path,
                     thumb_path,
-                    clip.char_count.max(0),
-                    if clip.title.trim().is_empty() {
-                        "Imported clip"
-                    } else {
-                        clip.title.trim()
-                    },
+                    char_count,
+                    title,
                     title_source,
                     category,
-                    if clip.is_secret { 1 } else { 0 },
-                    clip.secret_type,
-                    clip.source_app,
-                    clip.source_window,
-                    clip.source_url,
+                    if is_secret { 1 } else { 0 },
+                    bounded(secret_type, 64),
+                    bounded(clip.source_app.clone(), 260),
+                    bounded(clip.source_window.clone(), 512),
+                    safe_import_url(clip.source_url.clone()),
                     if clip.is_pinned { 1 } else { 0 },
-                    clip.copy_count.max(1),
-                    clip.created_at,
-                    clip.last_copied_at
+                    clip.copy_count.clamp(1, 1_000_000),
+                    created_at,
+                    last_copied_at
                 ],
             )
             .map_err(|e| format!("Unable to import a clip: {e}"))?;
@@ -347,6 +431,107 @@ fn insert_tags(conn: &Connection, clip_id: i64, tags: &[String]) -> Result<(), S
     Ok(())
 }
 
+fn open_entry<'a>(
+    archive: &'a mut ZipArchive<File>,
+    name: &str,
+    password: Option<&str>,
+) -> Result<ZipFile<'a, File>, String> {
+    let result = match password {
+        Some(value) => archive.by_name_decrypt(name, value.as_bytes()),
+        None => archive.by_name(name),
+    };
+    result.map_err(|error| match error {
+        zip::result::ZipError::UnsupportedArchive(zip::result::ZipError::PASSWORD_REQUIRED) => {
+            "This backup is encrypted. Enter its password and try again.".to_string()
+        }
+        zip::result::ZipError::InvalidPassword => {
+            "Could not decrypt the backup. Check the password and try again.".to_string()
+        }
+        zip::result::ZipError::FileNotFound => format!("The backup is missing {name}."),
+        _ => format!("Unable to read {name} from the backup."),
+    })
+}
+
+fn read_entry(
+    archive: &mut ZipArchive<File>,
+    name: &str,
+    password: Option<&str>,
+    limit: u64,
+    label: &str,
+) -> Result<Vec<u8>, String> {
+    let mut entry = open_entry(archive, name, password)?;
+    if entry.size() > limit {
+        return Err(format!("{label} is larger than ClipVault allows."));
+    }
+    let mut data = Vec::new();
+    entry
+        .by_ref()
+        .take(limit + 1)
+        .read_to_end(&mut data)
+        .map_err(|error| {
+            if password.is_some() {
+                "Could not decrypt the backup. Check the password and try again.".to_string()
+            } else {
+                format!("Unable to read {name}: {error}")
+            }
+        })?;
+    if data.len() as u64 > limit {
+        return Err(format!("{label} is larger than ClipVault allows."));
+    }
+    Ok(data)
+}
+
+fn imported_secret(clip: &BackupClip) -> (bool, Option<String>) {
+    if clip.is_secret {
+        return (true, clip.secret_type.clone());
+    }
+    if !matches!(clip.content_type.as_str(), "text" | "html") {
+        return (false, None);
+    }
+    let sample: String = clip
+        .text_content
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        .map(|value| value.chars().take(200_000).collect())
+        .or_else(|| {
+            clip.html_content
+                .as_deref()
+                .map(|value| html_to_text(&value.chars().take(200_000).collect::<String>()))
+        })
+        .unwrap_or_default();
+    if sample.trim().is_empty() {
+        return (false, None);
+    }
+    let found = classify_text(
+        &sample,
+        SourceInfo {
+            app: clip.source_app.as_deref(),
+            window: clip.source_window.as_deref(),
+            url: clip.source_url.as_deref(),
+        },
+    );
+    if found.is_secret {
+        (true, found.secret_type)
+    } else {
+        (false, None)
+    }
+}
+
+fn bounded(value: Option<String>, max_chars: usize) -> Option<String> {
+    value
+        .map(|value| value.trim().chars().take(max_chars).collect::<String>())
+        .filter(|value| !value.is_empty())
+}
+
+fn safe_import_url(value: Option<String>) -> Option<String> {
+    let value = value?;
+    let trimmed = value.trim();
+    if trimmed.len() > 2048 {
+        return None;
+    }
+    clean_source_url(trimmed)
+}
+
 fn valid_content_type(value: &str) -> bool {
     matches!(value, "text" | "html" | "image" | "files")
 }
@@ -354,17 +539,84 @@ fn valid_content_type(value: &str) -> bool {
 fn is_safe_media_path(relative: &str) -> bool {
     let normalized = relative.replace('\\', "/");
     normalized.starts_with("media/")
+        && normalized.len() <= 512
         && !normalized.contains("..")
-        && !normalized.starts_with('/')
+        && !normalized.contains("//")
+        && normalized
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-'))
         && Path::new(&normalized)
             .components()
             .all(|c| matches!(c, std::path::Component::Normal(_)))
 }
 
-pub fn default_backup_name() -> String {
-    let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M");
-    format!("ClipVault-backup-{stamp}.zip")
+fn rfc3339_now() -> String {
+    time::OffsetDateTime::now_utc()
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_default()
 }
 
-#[allow(dead_code)]
-fn _assert_paths_type(_: &StoragePaths) {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn media_paths_reject_traversal_and_alternate_streams() {
+        assert!(is_safe_media_path("media/images/abc123.png"));
+        assert!(is_safe_media_path("media\\thumbs\\abc123.png"));
+        assert!(!is_safe_media_path("media/../secret.png"));
+        assert!(!is_safe_media_path("media/images/abc.png:evil"));
+        assert!(!is_safe_media_path("C:/Windows/system32/evil.png"));
+        assert!(!is_safe_media_path("media/images/a b.png"));
+    }
+
+    #[test]
+    fn encrypted_backup_round_trip_and_password_required() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("clipvault-backup-test-{stamp}.zip"));
+        let password = "correct horse battery staple";
+        let payload = br#"{"format":"clipvault-backup","version":1,"clips":[]}"#;
+
+        {
+            let file = File::create(&path).unwrap();
+            let mut zip = ZipWriter::new(file);
+            let options = SimpleFileOptions::default()
+                .compression_method(CompressionMethod::Deflated)
+                .with_aes_encryption(AesMode::Aes256, password);
+            zip.start_file("manifest.json", options).unwrap();
+            zip.write_all(payload).unwrap();
+            zip.finish().unwrap();
+        }
+
+        {
+            let mut archive = ZipArchive::new(File::open(&path).unwrap()).unwrap();
+            let read = read_entry(
+                &mut archive,
+                "manifest.json",
+                Some(password),
+                MAX_MANIFEST_BYTES,
+                "The backup manifest",
+            )
+            .unwrap();
+            assert_eq!(read, payload.to_vec());
+        }
+
+        {
+            let mut archive = ZipArchive::new(File::open(&path).unwrap()).unwrap();
+            let error = read_entry(
+                &mut archive,
+                "manifest.json",
+                None,
+                MAX_MANIFEST_BYTES,
+                "The backup manifest",
+            )
+            .unwrap_err();
+            assert!(error.contains("encrypted"));
+        }
+
+        let _ = fs::remove_file(&path);
+    }
+}

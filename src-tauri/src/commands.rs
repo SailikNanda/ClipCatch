@@ -10,16 +10,15 @@ use crate::models::{
 };
 use crate::state::AppState;
 use crate::tray;
-use chrono::Timelike;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 fn today_start() -> i64 {
-    let now = chrono::Local::now();
-    now.timestamp_millis()
-        - i64::from(now.time().num_seconds_from_midnight()) * 1000
-        - i64::from(now.timestamp_subsec_millis())
+    let now = time::OffsetDateTime::now_local()
+        .unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    let midnight = now.replace_time(time::Time::MIDNIGHT);
+    (midnight.unix_timestamp_nanos() / 1_000_000) as i64
 }
 
 pub fn settings_snapshot(state: &AppState) -> Result<AppSettings, String> {
@@ -361,7 +360,7 @@ pub fn save_settings(
 
     if previous_retention != cfg.retention_days {
         if let Some(days) = cfg.retention_days {
-            let before = chrono::Utc::now().timestamp_millis() - days * 86_400_000;
+            let before = crate::now_ms() - days * 86_400_000;
             let paths = state
                 .paths
                 .lock()
@@ -631,6 +630,7 @@ fn copy_impl(app: &AppHandle, state: &AppState, id: i64) -> Result<(), String> {
     };
 
     let is_image = detail.clip.content_type == "image";
+    let private = detail.clip.is_secret;
     state.mark_self_write(if is_image { None } else { hash });
 
     match detail.clip.content_type.as_str() {
@@ -657,11 +657,12 @@ fn copy_impl(app: &AppHandle, state: &AppState, id: i64) -> Result<(), String> {
                     html,
                     &plain,
                     detail.clip.source_url.as_deref(),
+                    private,
                 )?,
-                None => paste::write_text(&plain)?,
+                None => paste::write_text(&plain, private)?,
             }
         }
-        _ => paste::write_text(detail.text_content.as_deref().unwrap_or(""))?,
+        _ => paste::write_text(detail.text_content.as_deref().unwrap_or(""), private)?,
     }
 
     {
@@ -669,7 +670,7 @@ fn copy_impl(app: &AppHandle, state: &AppState, id: i64) -> Result<(), String> {
             .db
             .lock()
             .map_err(|_| "Database is busy.".to_string())?;
-        queries::record_copy(&conn, id, chrono::Utc::now().timestamp_millis())
+        queries::record_copy(&conn, id, crate::now_ms())
             .map_err(|e| format!("Could not update the clip: {e}"))?;
     }
     let _ = app.emit("clip-touched", serde_json::json!({ "id": id }));
@@ -689,7 +690,12 @@ pub fn paste_clip(app: AppHandle, state: State<'_, AppState>, id: i64) -> Result
         let _ = window.hide();
     }
     if target != 0 {
-        std::thread::spawn(move || focus::paste_into_previous_window(target));
+        let app_for_paste = app.clone();
+        std::thread::spawn(move || {
+            if !focus::paste_into_previous_window(target) {
+                let _ = app_for_paste.emit("paste-failed", ());
+            }
+        });
     }
     Ok(())
 }
@@ -727,21 +733,29 @@ pub fn open_storage_folder(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn export_backup(app: AppHandle, path: String) -> Result<BackupStats, String> {
+pub async fn export_backup(
+    app: AppHandle,
+    path: String,
+    password: Option<String>,
+) -> Result<BackupStats, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        backup::export_backup(state.inner(), &path)
+        backup::export_backup(state.inner(), &path, password.as_deref())
     })
     .await
     .map_err(|e| format!("The backup task failed: {e}"))?
 }
 
 #[tauri::command]
-pub async fn import_backup(app: AppHandle, path: String) -> Result<BackupStats, String> {
+pub async fn import_backup(
+    app: AppHandle,
+    path: String,
+    password: Option<String>,
+) -> Result<BackupStats, String> {
     let app_for_task = app.clone();
     let stats = tauri::async_runtime::spawn_blocking(move || {
         let state = app_for_task.state::<AppState>();
-        backup::import_backup(state.inner(), &path)
+        backup::import_backup(state.inner(), &path, password.as_deref())
     })
     .await
     .map_err(|e| format!("The restore task failed: {e}"))??;

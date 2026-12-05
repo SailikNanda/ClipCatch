@@ -126,8 +126,8 @@ let clips: ClipDetail[] = [
     sourceApp: "chrome.exe",
     sourceWindow: "Google AI Studio - Google Chrome",
     sourceUrl: "https://aistudio.google.com/apikey",
-    textContent: "AIzaSyD4kQ9mN2vX7pL5rT8wY3cH6jF1sB0gZ9xQ",
-    preview: "AIzaSyD4kQ9mN2vX7pL5rT8wY3cH6jF1sB0gZ9xQ",
+    textContent: "AIza-DEMO-not-a-real-key",
+    preview: "AIza-DEMO-not-a-real-key",
     tags: ["api", "gemini"],
     isPinned: true,
     copyCount: 4,
@@ -295,8 +295,8 @@ let clips: ClipDetail[] = [
     secretType: "github_token",
     sourceApp: "chrome.exe",
     sourceWindow: "Personal access tokens — GitHub - Google Chrome",
-    textContent: "ghp_4rT7yH2nJ8kL5pQ9wX3cV6bN1mA0sD7fG2hK",
-    preview: "ghp_4rT7yH2nJ8kL5pQ9wX3cV6bN1mA0sD7fG2hK",
+    textContent: "ghp_demo-not-a-real-token",
+    preview: "ghp_demo-not-a-real-token",
     tags: ["github", "token"],
     copyCount: 3,
     lastCopiedAt: now - 1 * day - 2 * hour,
@@ -748,7 +748,7 @@ export async function pasteClip(id: number): Promise<void> {
   return delay(undefined, 30);
 }
 
-export async function exportBackup(path: string): Promise<BackupStats> {
+export async function exportBackup(path: string, _password?: string): Promise<BackupStats> {
   const blob = new Blob([JSON.stringify({ format: "clipvault-backup", clips }, null, 2)], {
     type: "application/json",
   });
@@ -766,7 +766,7 @@ export async function exportBackup(path: string): Promise<BackupStats> {
   });
 }
 
-export async function importBackup(path: string): Promise<BackupStats> {
+export async function importBackup(path: string, _password?: string): Promise<BackupStats> {
   return delay({
     clips: 0,
     mediaFiles: 0,

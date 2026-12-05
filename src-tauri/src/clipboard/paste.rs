@@ -1,5 +1,7 @@
 #![cfg(windows)]
 
+use crate::classifier::clean_source_url;
+use crate::clipboard::exclusions;
 use std::time::Duration;
 
 const CF_UNICODETEXT: u32 = 13;
@@ -18,7 +20,25 @@ fn open_clipboard() -> Result<(), String> {
     Err("Could not open the Windows clipboard. Try copying again.".to_string())
 }
 
-pub fn write_text(text: &str) -> Result<(), String> {
+/// Mark the current clipboard payload as private so Windows does not copy it
+/// into clipboard history or upload it to the Cloud Clipboard. Must be called
+/// while the clipboard is open.
+unsafe fn mark_private() -> Result<(), String> {
+    for name in [
+        "CanIncludeInClipboardHistory",
+        "CanUploadToCloudClipboard",
+    ] {
+        let format = exclusions::register_format(name);
+        if format == 0 {
+            continue;
+        }
+        let value = 0u32.to_ne_bytes();
+        put_bytes(format, &value, "clipboard privacy flag")?;
+    }
+    Ok(())
+}
+
+pub fn write_text(text: &str, private: bool) -> Result<(), String> {
     let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
     let bytes: Vec<u8> = wide.iter().flat_map(|unit| unit.to_ne_bytes()).collect();
 
@@ -28,8 +48,15 @@ pub fn write_text(text: &str) -> Result<(), String> {
             if windows_sys::Win32::System::DataExchange::EmptyClipboard() == 0 {
                 return Err("Windows rejected the clipboard update.".to_string());
             }
-            put_bytes(CF_UNICODETEXT, &bytes, "text")
+            put_bytes(CF_UNICODETEXT, &bytes, "text")?;
+            if private {
+                mark_private()?;
+            }
+            Ok(())
         })();
+        if result.is_err() {
+            let _ = windows_sys::Win32::System::DataExchange::EmptyClipboard();
+        }
         windows_sys::Win32::System::DataExchange::CloseClipboard();
         result
     }
@@ -62,6 +89,9 @@ pub fn write_files(paths: &[String]) -> Result<(), String> {
             }
             put_bytes(CF_HDROP, &bytes, "file list")
         })();
+        if result.is_err() {
+            let _ = windows_sys::Win32::System::DataExchange::EmptyClipboard();
+        }
         windows_sys::Win32::System::DataExchange::CloseClipboard();
         result
     }
@@ -70,20 +100,30 @@ pub fn write_files(paths: &[String]) -> Result<(), String> {
 /// Places both an HTML fragment (CF_HTML) and its plain-text equivalent on the
 /// clipboard so formatted clips keep their structure when pasted into rich
 /// editors and fall back gracefully everywhere else.
-pub fn write_html(html: &str, plain: &str, source_url: Option<&str>) -> Result<(), String> {
-    use crate::clipboard::exclusions;
+///
+/// Clipboard HTML is untrusted input. It is sanitized before being written back
+/// to the clipboard so scripts, event handlers and `javascript:` URLs do not
+/// travel from a web page into a rich editor.
+pub fn write_html(
+    html: &str,
+    plain: &str,
+    source_url: Option<&str>,
+    private: bool,
+) -> Result<(), String> {
+    let cleaned = ammonia::clean(html);
+    if cleaned.trim().is_empty() {
+        return write_text(plain, private);
+    }
 
     let html_format = exclusions::register_format("HTML Format");
     if html_format == 0 {
-        return write_text(plain);
+        return write_text(plain, private);
     }
 
-    let source_line = match source_url {
-        Some(url) if url.starts_with("http://") || url.starts_with("https://") => {
-            format!("SourceURL:{url}\r\n")
-        }
-        _ => String::new(),
-    };
+    let source_line = source_url
+        .and_then(clean_source_url)
+        .map(|url| format!("SourceURL:{url}\r\n"))
+        .unwrap_or_default();
     let header_len = "Version:0.9\r\n".len()
         + "StartHTML:0000000000\r\n".len()
         + "EndHTML:0000000000\r\n".len()
@@ -94,12 +134,12 @@ pub fn write_html(html: &str, plain: &str, source_url: Option<&str>) -> Result<(
     let html_close = "<!--EndFragment--></body></html>";
     let start_html = header_len;
     let start_fragment = start_html + html_open.len();
-    let end_fragment = start_fragment + html.len();
+    let end_fragment = start_fragment + cleaned.len();
     let end_html = end_fragment + html_close.len();
     let header = format!(
         "Version:0.9\r\nStartHTML:{start_html:010}\r\nEndHTML:{end_html:010}\r\nStartFragment:{start_fragment:010}\r\nEndFragment:{end_fragment:010}\r\n{source_line}"
     );
-    let payload = format!("{header}{html_open}{html}{html_close}");
+    let payload = format!("{header}{html_open}{cleaned}{html_close}");
     let wide: Vec<u16> = plain.encode_utf16().chain(std::iter::once(0)).collect();
     let wide_bytes: Vec<u8> = wide.iter().flat_map(|unit| unit.to_ne_bytes()).collect();
 
@@ -113,8 +153,14 @@ pub fn write_html(html: &str, plain: &str, source_url: Option<&str>) -> Result<(
             if !plain.trim().is_empty() {
                 put_bytes(CF_UNICODETEXT, &wide_bytes, "text")?;
             }
+            if private {
+                mark_private()?;
+            }
             Ok(())
         })();
+        if result.is_err() {
+            let _ = windows_sys::Win32::System::DataExchange::EmptyClipboard();
+        }
         windows_sys::Win32::System::DataExchange::CloseClipboard();
         result
     }

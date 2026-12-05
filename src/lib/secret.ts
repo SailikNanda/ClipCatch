@@ -7,6 +7,11 @@ const PREFIXES: Record<string, string> = {
   jwt: "eyJ",
   database_uri: "postgres://",
   private_key: "-----BEGIN PRIVATE KEY-----",
+  bearer_token: "Bearer ",
+  stripe_key: "sk_",
+  slack_token: "xox",
+  npm_token: "npm_",
+  google_oauth_token: "ya29.",
 };
 
 /** Masks a credential while keeping a short, recognisable prefix and suffix. */
@@ -23,8 +28,19 @@ export function maskSecret(value: string | null | undefined, secretType?: string
     return `${header} … ••••••••••••••••`;
   }
 
-  const prefix = PREFIXES[secretType ?? ""] ?? trimmed.slice(0, 4);
-  const tail = trimmed.length > prefix.length + 8 ? trimmed.slice(-4) : "";
+  // Never reveal the first characters of a password or bearer token. Provider
+  // keys have a recognisable public prefix; passwords do not.
+  const safeType = secretType ?? "";
+  const prefix =
+    safeType === "password" || safeType === "bearer_token"
+      ? ""
+      : (PREFIXES[safeType] ?? trimmed.slice(0, 4));
+  const tail =
+    safeType === "password" || safeType === "bearer_token"
+      ? ""
+      : trimmed.length > prefix.length + 8
+        ? trimmed.slice(-4)
+        : "";
   const bullets = "•".repeat(
     Math.max(8, Math.min(22, trimmed.length - prefix.length - tail.length)),
   );
