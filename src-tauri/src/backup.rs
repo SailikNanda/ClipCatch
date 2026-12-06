@@ -12,6 +12,8 @@ use zip::write::SimpleFileOptions;
 use zip::{AesMode, CompressionMethod, ZipArchive, ZipWriter};
 
 const BACKUP_FORMAT_VERSION: u32 = 1;
+const BACKUP_FORMAT: &str = "clipcatch-backup";
+const LEGACY_BACKUP_FORMAT: &str = "clipvault-backup";
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_BACKUP_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES: usize = 20_000;
@@ -100,7 +102,7 @@ pub fn export_backup(
         .clone();
 
     let manifest = BackupManifest {
-        format: "clipvault-backup".to_string(),
+        format: BACKUP_FORMAT.to_string(),
         version: BACKUP_FORMAT_VERSION,
         exported_at: rfc3339_now(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -172,11 +174,11 @@ pub fn import_backup(
     }
     let bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     if bytes > MAX_BACKUP_BYTES {
-        return Err("This backup file is larger than ClipVault can import.".to_string());
+        return Err("This backup file is larger than ClipCatch can import.".to_string());
     }
     let mut archive =
         ZipArchive::new(File::open(path).map_err(|e| format!("Unable to open backup: {e}"))?)
-            .map_err(|_| "That file is not a valid ClipVault ZIP backup.".to_string())?;
+            .map_err(|_| "That file is not a valid ClipCatch ZIP backup.".to_string())?;
     if archive.len() > MAX_ARCHIVE_ENTRIES {
         return Err("This backup contains too many archive entries.".to_string());
     }
@@ -190,14 +192,14 @@ pub fn import_backup(
     )?;
     let manifest: BackupManifest = serde_json::from_slice(&manifest_bytes)
         .map_err(|_| "The backup manifest is malformed.".to_string())?;
-    if manifest.format != "clipvault-backup" {
-        return Err("That ZIP is not a ClipVault backup.".to_string());
+    if !is_backup_format(&manifest.format) {
+        return Err("That ZIP is not a ClipCatch backup.".to_string());
     }
     if manifest.version == 0 || manifest.version > BACKUP_FORMAT_VERSION {
-        return Err("This backup was created by a newer ClipVault version.".to_string());
+        return Err("This backup was created by a newer ClipCatch version.".to_string());
     }
     if manifest.clips.len() > MAX_CLIPS {
-        return Err("This backup contains more clips than ClipVault can import.".to_string());
+        return Err("This backup contains more clips than ClipCatch can import.".to_string());
     }
 
     let paths = state
@@ -241,7 +243,7 @@ pub fn import_backup(
             }
             total_media_bytes = total_media_bytes.saturating_add(data.len() as u64);
             if total_media_bytes > MAX_TOTAL_MEDIA_BYTES {
-                return Err("This backup expands to more media than ClipVault can import.".to_string());
+                return Err("This backup expands to more media than ClipCatch can import.".to_string());
             }
             if let Some(parent) = target.parent() {
                 let _ = fs::create_dir_all(parent);
@@ -461,7 +463,7 @@ fn read_entry(
 ) -> Result<Vec<u8>, String> {
     let mut entry = open_entry(archive, name, password)?;
     if entry.size() > limit {
-        return Err(format!("{label} is larger than ClipVault allows."));
+        return Err(format!("{label} is larger than ClipCatch allows."));
     }
     let mut data = Vec::new();
     entry
@@ -476,7 +478,7 @@ fn read_entry(
             }
         })?;
     if data.len() as u64 > limit {
-        return Err(format!("{label} is larger than ClipVault allows."));
+        return Err(format!("{label} is larger than ClipCatch allows."));
     }
     Ok(data)
 }
@@ -536,6 +538,10 @@ fn valid_content_type(value: &str) -> bool {
     matches!(value, "text" | "html" | "image" | "files")
 }
 
+fn is_backup_format(value: &str) -> bool {
+    value == BACKUP_FORMAT || value == LEGACY_BACKUP_FORMAT
+}
+
 fn is_safe_media_path(relative: &str) -> bool {
     let normalized = relative.replace('\\', "/");
     normalized.starts_with("media/")
@@ -561,6 +567,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn backup_formats_accept_legacy_name() {
+        assert!(is_backup_format("clipcatch-backup"));
+        assert!(is_backup_format("clipvault-backup"));
+        assert!(!is_backup_format("other-backup"));
+    }
+
+    #[test]
     fn media_paths_reject_traversal_and_alternate_streams() {
         assert!(is_safe_media_path("media/images/abc123.png"));
         assert!(is_safe_media_path("media\\thumbs\\abc123.png"));
@@ -576,9 +589,9 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("clipvault-backup-test-{stamp}.zip"));
+        let path = std::env::temp_dir().join(format!("clipcatch-backup-test-{stamp}.zip"));
         let password = "correct horse battery staple";
-        let payload = br#"{"format":"clipvault-backup","version":1,"clips":[]}"#;
+        let payload = br#"{"format":"clipcatch-backup","version":1,"clips":[]}"#;
 
         {
             let file = File::create(&path).unwrap();

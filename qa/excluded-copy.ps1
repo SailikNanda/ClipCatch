@@ -2,7 +2,7 @@ Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 
-public static class ClipVaultExclusionTest {
+public static class ClipCatchExclusionTest {
     [DllImport("user32.dll", SetLastError = true)] static extern bool OpenClipboard(IntPtr hWndNewOwner);
     [DllImport("user32.dll")] static extern bool CloseClipboard();
     [DllImport("user32.dll")] static extern bool EmptyClipboard();
@@ -41,6 +41,6 @@ public static class ClipVaultExclusionTest {
 }
 "@
 $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-[ClipVaultExclusionTest]::SetExcludedText("ClipVault excluded content marker $stamp")
+[ClipCatchExclusionTest]::SetExcludedText("ClipCatch excluded content marker $stamp")
 Start-Sleep -Milliseconds 1000
 "EXCLUDED_TOKEN=$stamp"

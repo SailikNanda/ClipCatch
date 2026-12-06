@@ -142,7 +142,7 @@ let clips: ClipDetail[] = [
     category: "code",
     isSecret: false,
     sourceApp: "code.exe",
-    sourceWindow: "retry.rs — clipvault — Visual Studio Code",
+    sourceWindow: "retry.rs — clipcatch — Visual Studio Code",
     textContent:
       "fn backoff(attempt: u32) -> Duration {\n    let base = 250u64;\n    Duration::from_millis(base * 2u64.pow(attempt.min(5)))\n}",
     tags: ["rust", "retry", "backend"],
@@ -181,7 +181,7 @@ let clips: ClipDetail[] = [
     thumbDataUrl: dashboardThumb,
     mediaDataUrl: dashboardThumb,
     mediaPath: "media/images/preview-dashboard.png",
-    tags: ["design", "clipvault"],
+    tags: ["design", "clipcatch"],
     isPinned: true,
     copyCount: 3,
     lastCopiedAt: now - 52 * minute,
@@ -211,8 +211,8 @@ let clips: ClipDetail[] = [
     secretType: "database_uri",
     sourceApp: "pwsh.exe",
     sourceWindow: "PowerShell 7",
-    textContent: "postgres://clipvault:staging-pass@db.internal:5432/clipvault",
-    preview: "postgres://clipvault:staging-pass@db.internal:5432/clipvault",
+    textContent: "postgres://clipcatch:staging-pass@db.internal:5432/clipcatch",
+    preview: "postgres://clipcatch:staging-pass@db.internal:5432/clipcatch",
     tags: ["database", "staging"],
     copyCount: 2,
     lastCopiedAt: now - 2 * hour,
@@ -242,7 +242,7 @@ let clips: ClipDetail[] = [
     category: "code",
     isSecret: false,
     sourceApp: "dbeaver.exe",
-    sourceWindow: "SQL editor — clipvault — DBeaver",
+    sourceWindow: "SQL editor — clipcatch — DBeaver",
     textContent:
       "SELECT date_trunc('day', created_at) AS day,\n       COUNT(*) FILTER (WHERE is_secret = 0) AS clips,\n       COUNT(*) FILTER (WHERE is_secret = 1) AS secrets\nFROM clips\nWHERE created_at >= now() - interval '30 days'\nGROUP BY day\nORDER BY day DESC;",
     tags: ["sql", "analytics"],
@@ -259,13 +259,13 @@ let clips: ClipDetail[] = [
     sourceApp: "explorer.exe",
     sourceWindow: "ClipCatch",
     textContent: JSON.stringify([
-      "S:\\ClipCatch\\clipvault_prd.md",
-      "S:\\ClipCatch\\design-system\\clipvault\\MASTER.md",
+      "S:\\ClipCatch\\clipcatch_prd.md",
+      "S:\\ClipCatch\\design-system\\clipcatch\\MASTER.md",
       "S:\\ClipCatch\\package.json",
     ]),
     preview:
-      "clipvault_prd.md  ·  MASTER.md  ·  package.json",
-    tags: ["clipvault", "project"],
+      "clipcatch_prd.md  ·  MASTER.md  ·  package.json",
+    tags: ["clipcatch", "project"],
     isPinned: true,
     lastCopiedAt: now - 8 * hour,
     createdAt: now - 8 * hour,
@@ -280,7 +280,7 @@ let clips: ClipDetail[] = [
     sourceApp: "code.exe",
     sourceWindow: "tauri.conf.json — ClipCatch — Visual Studio Code",
     textContent:
-      '{\n  "productName": "ClipVault",\n  "windows": ["main", "overlay"],\n  "storage": "S:\\\\ClipCatch\\\\data"\n}',
+      '{\n  "productName": "ClipCatch",\n  "windows": ["main", "overlay"],\n  "storage": "S:\\\\ClipCatch\\\\data"\n}',
     tags: ["tauri", "config"],
     lastCopiedAt: now - 1 * day,
     createdAt: now - 1 * day,
@@ -324,7 +324,7 @@ let clips: ClipDetail[] = [
     category: "code",
     isSecret: false,
     sourceApp: "cursor.exe",
-    sourceWindow: "types.ts — ClipVault — Cursor",
+    sourceWindow: "types.ts — ClipCatch — Cursor",
     textContent:
       'interface ClipItem {\n  id: number;\n  title: string;\n  titleSource: "local" | "ai" | "user";\n  isSecret: boolean;\n  tags: string[];\n}',
     tags: ["typescript", "types"],
@@ -339,7 +339,7 @@ let clips: ClipDetail[] = [
     category: "note",
     isSecret: false,
     sourceApp: "figma.exe",
-    sourceWindow: "ClipVault — Colors — Figma",
+    sourceWindow: "ClipCatch — Colors — Figma",
     textContent: "#0D9488",
     tags: ["figma", "color"],
     lastCopiedAt: now - 2 * day - 3 * hour,
@@ -354,11 +354,11 @@ let clips: ClipDetail[] = [
     isSecret: true,
     secretType: "jwt",
     sourceApp: "postman.exe",
-    sourceWindow: "ClipVault API — Postman",
+    sourceWindow: "ClipCatch API — Postman",
     textContent:
-      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkNsaXB WYXV0aCJ9.4f7a2b9c1d8e",
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkNsaXBDYXRjaCJ9.4f7a2b9c1d8e",
     preview:
-      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkNsaXBWYXVsdCJ9.4f7a2b9c1d8e",
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkNsaXBDYXRjaCJ9.4f7a2b9c1d8e",
     tags: ["auth"],
     copyCount: 2,
     lastCopiedAt: now - 3 * day,
@@ -388,7 +388,7 @@ let clips: ClipDetail[] = [
     category: "note",
     isSecret: false,
     sourceApp: "slack.exe",
-    sourceWindow: "ClipVault team — Slack",
+    sourceWindow: "ClipCatch team — Slack",
     textContent:
       "Reset the staging database before Thursday's demo. The seed script lives in scripts/seed.sql.",
     tags: ["ops", "demo"],
@@ -404,7 +404,7 @@ let clips: ClipDetail[] = [
     category: "other",
     isSecret: false,
     sourceApp: "figma.exe",
-    sourceWindow: "ClipVault — Palette — Figma",
+    sourceWindow: "ClipCatch — Palette — Figma",
     preview: "",
     thumbDataUrl: paletteThumb,
     mediaDataUrl: paletteThumb,
@@ -421,7 +421,7 @@ let clips: ClipDetail[] = [
     category: "note",
     isSecret: false,
     sourceApp: "slack.exe",
-    sourceWindow: "#product — ClipVault — Slack",
+    sourceWindow: "#product — ClipCatch — Slack",
     textContent:
       "Ship the overlay keyboard pass first — arrows, enter, escape. Polish the inspector after that.",
     tags: ["product", "overlay"],
@@ -470,7 +470,7 @@ const defaultModels: AiModelInfo[] = [
 ];
 
 let settings: AppSettings = {
-  storageRoot: "C:\\Users\\you\\AppData\\Local\\ClipVault\\data",
+  storageRoot: "C:\\Users\\you\\AppData\\Local\\ClipCatch\\data",
   onboardingComplete: true,
   autostart: true,
   startMinimized: false,
@@ -495,8 +495,8 @@ let settings: AppSettings = {
   hasAiKey: true,
   aiModels: defaultModels,
   version: "0.1.0",
-  dbPath: "C:\\Users\\you\\AppData\\Local\\ClipVault\\data\\clipvault.db",
-  configPath: "C:\\Users\\you\\AppData\\Local\\ClipVault\\config.json",
+  dbPath: "C:\\Users\\you\\AppData\\Local\\ClipCatch\\data\\clipcatch.db",
+  configPath: "C:\\Users\\you\\AppData\\Local\\ClipCatch\\config.json",
 };
 
 function toItem(clip: ClipDetail): ClipItem {
@@ -749,13 +749,13 @@ export async function pasteClip(id: number): Promise<void> {
 }
 
 export async function exportBackup(path: string, _password?: string): Promise<BackupStats> {
-  const blob = new Blob([JSON.stringify({ format: "clipvault-backup", clips }, null, 2)], {
+  const blob = new Blob([JSON.stringify({ format: "clipcatch-backup", clips }, null, 2)], {
     type: "application/json",
   });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = path || "ClipVault-backup-demo.json";
+  anchor.download = path || "ClipCatch-backup-demo.json";
   anchor.click();
   URL.revokeObjectURL(url);
   return delay({

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/logo.png" width="88" alt="ClipVault logo" />
+<img src="docs/logo.png" width="88" alt="ClipCatch logo" />
 
-# ClipVault
+# ClipCatch
 
 **Every copy, one keystroke away.**
 
@@ -20,10 +20,10 @@ Quick Access overlay, a Secret Firewall, and optional Gemini-powered titles.
 
 <p>
   <a href="../../releases/latest">
-    <img src="https://img.shields.io/badge/-Download%20for%20Windows-0D9488?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download ClipVault for Windows" />
+    <img src="https://img.shields.io/badge/-Download%20for%20Windows-0D9488?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download ClipCatch for Windows" />
   </a>
   <a href="#build-from-source">
-    <img src="https://img.shields.io/badge/-Build%20from%20source-0A0F15?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Build ClipVault from source" />
+    <img src="https://img.shields.io/badge/-Build%20from%20source-0A0F15?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Build ClipCatch from source" />
   </a>
 </p>
 
@@ -37,19 +37,19 @@ Quick Access overlay, a Secret Firewall, and optional Gemini-powered titles.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/dashboard-light.png" />
-    <img src="docs/screenshots/dashboard-light.png" alt="ClipVault dashboard" width="100%" />
+    <img src="docs/screenshots/dashboard-light.png" alt="ClipCatch dashboard" width="100%" />
   </picture>
 </p>
 
-<p align="center"><sub>The ClipVault dashboard — dark and light themes</sub></p>
+<p align="center"><sub>The ClipCatch dashboard — dark and light themes</sub></p>
 
-## Why ClipVault?
+## Why ClipCatch?
 
 Your clipboard is one of the most revealing logs on your computer: snippets of code,
 addresses, tokens, screenshots, passwords from a hurried copy-paste. Most clipboard
 managers send that history to a server or bury it in a subscription.
 
-ClipVault takes the opposite approach.
+ClipCatch takes the opposite approach.
 
 - **Local by default.** Your history lives in a SQLite database on your PC. There is no
   account, no sync service, and no telemetry.
@@ -64,7 +64,7 @@ ClipVault takes the opposite approach.
 | | Feature | What it does |
 |---|---|---|
 | ⚡ | **Quick Access** | Press `Alt+V` anywhere. Search, filter, and paste without leaving the keyboard. |
-| 🔒 | **Local-first vault** | SQLite WAL + FTS5, media on disk, no account and no sync. |
+| 🔒 | **Local-first library** | SQLite WAL + FTS5, media on disk, no account and no sync. |
 | 🛡️ | **Secret Firewall** | Detects common credentials, masks them in the UI, and blocks them from cloud titling by default. |
 | 🧠 | **Smart titles** | Local heuristic titles first; optional Gemini titles when you want them. |
 | 🖼️ | **More than text** | Captures text, HTML, links, code, images, and file groups. |
@@ -75,7 +75,7 @@ ClipVault takes the opposite approach.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/overlay-dark.png" alt="ClipVault Quick Access overlay" width="620" />
+  <img src="docs/screenshots/overlay-dark.png" alt="ClipCatch Quick Access overlay" width="620" />
 </p>
 
 <p align="center"><sub>Quick Access — search, filter, and paste without leaving the keyboard</sub></p>
@@ -83,10 +83,10 @@ ClipVault takes the opposite approach.
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/settings-ai.png" alt="ClipVault AI settings" />
+      <img src="docs/screenshots/settings-ai.png" alt="ClipCatch AI settings" />
     </td>
     <td width="50%">
-      <img src="docs/screenshots/settings-privacy.png" alt="ClipVault privacy settings" />
+      <img src="docs/screenshots/settings-privacy.png" alt="ClipCatch privacy settings" />
     </td>
   </tr>
   <tr>
@@ -96,15 +96,15 @@ ClipVault takes the opposite approach.
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/onboarding-dark.png" alt="ClipVault first-run storage setup" width="100%" />
+  <img src="docs/screenshots/onboarding-dark.png" alt="ClipCatch first-run storage setup" width="100%" />
 </p>
 
-<p align="center"><sub>First run — choose where the vault lives, then start capturing</sub></p>
+<p align="center"><sub>First run — choose where your history lives, then start capturing</sub></p>
 
 ## Privacy by default
 
 > [!IMPORTANT]
-> ClipVault does not upload your clipboard history. The only outbound requests are
+> ClipCatch does not upload your clipboard history. The only outbound requests are
 > optional Gemini API calls for model discovery and non-secret titling. API keys are
 > stored in Windows Credential Manager, not in the repository or config file.
 
@@ -128,18 +128,18 @@ disable AI entirely and keep every title local.
 
 | Data | Default location |
 |---|---|
-| Settings | `%LOCALAPPDATA%\ClipVault\config.json` |
-| Clips + metadata | `<storage>\clipvault.db` |
+| Settings | `%LOCALAPPDATA%\ClipCatch\config.json` |
+| Clips + metadata | `<storage>\clipcatch.db` |
 | Images and thumbnails | `<storage>\media\images`, `<storage>\media\thumbs` |
 | Backups | `<storage>\backups` |
 | Gemini API key | Windows Credential Manager |
 
-`<storage>` defaults to `%LOCALAPPDATA%\ClipVault\data` on a fresh install. The first-run
+`<storage>` defaults to `%LOCALAPPDATA%\ClipCatch\data` on a fresh install. The first-run
 screen lets you choose any folder, and **Settings → General → Storage** can change it
 later. Changing storage copies the database, media, and backups to the new folder; the
 old folder is left untouched.
 
-You can also force a storage root with the `CLIPVAULT_STORAGE_ROOT` environment variable.
+You can also force a storage root with the `CLIPCATCH_STORAGE_ROOT` environment variable.
 
 ## How it works
 
@@ -163,7 +163,7 @@ Rust IPC surface. AI titling is a background worker and never blocks capture.
 ## Quick start
 
 1. Download the latest Windows installer from **[Releases](../../releases/latest)**.
-2. Run `ClipVault_0.1.0_x64-setup.exe` (or the `.msi` if you prefer).
+2. Run `ClipCatch_0.1.0_x64-setup.exe` (or the `.msi` if you prefer).
 3. On first launch, keep the recommended storage folder or choose your own.
 4. Copy something, press `Alt+V`, select a clip, and press `Enter`.
 
@@ -233,7 +233,7 @@ Gemini response parsing. The frontend build runs the TypeScript compiler before 
 ## Project structure
 
 ```
-clipvault/
+clipcatch/
 ├─ src/                    React frontend
 │  ├─ dashboard/           Library, list, inspector, sidebar
 │  ├─ overlay/             Alt+V Quick Access
@@ -275,7 +275,7 @@ clipvault/
 
 | Setting | Default | Notes |
 |---|---|---|
-| Storage folder | `%LOCALAPPDATA%\ClipVault\data` | First-run picker; copied on change |
+| Storage folder | `%LOCALAPPDATA%\ClipCatch\data` | First-run picker; copied on change |
 | Quick Access | `Alt+V` | Customizable in Settings |
 | Capture | On | Pause from the tray or header |
 | Secret cloud policy | `block` | `metadata_only` is optional |
@@ -290,7 +290,7 @@ clipvault/
 Open **Settings → Privacy & Data**, set a backup password, then export. The archive is an
 AES-256 encrypted ZIP containing a manifest with clip rows, tags, and media files. The password
 is required to export and cannot be recovered, so store it somewhere safe. Re-importing
-into another vault deduplicates matching clips, re-scans imported text for secrets, and
+into another storage folder deduplicates matching clips, re-scans imported text for secrets, and
 preserves pins and copy counts.
 
 ## Roadmap
@@ -322,9 +322,9 @@ security advisory instead of a public issue: **[Report a vulnerability](../../se
 
 ## License
 
-ClipVault is released under the **MIT License**. See [LICENSE](LICENSE) for the full text.
+ClipCatch is released under the **MIT License**. See [LICENSE](LICENSE) for the full text.
 
-MIT is a permissive license: you can use, modify, and distribute ClipVault, including
+MIT is a permissive license: you can use, modify, and distribute ClipCatch, including
 commercially, as long as the copyright and license notice are preserved.
 
 ## Acknowledgements
@@ -339,5 +339,5 @@ Built with [Tauri](https://tauri.app/), [Rust](https://www.rust-lang.org/),
   <br />
   <sub>Built with Tauri, Rust, and React. Your clipboard stays yours.</sub>
   <br /><br />
-  <sub>If ClipVault saves you a few seconds a day, a ⭐ helps other people find it.</sub>
+  <sub>If ClipCatch saves you a few seconds a day, a ⭐ helps other people find it.</sub>
 </div>

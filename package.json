@@ -1,9 +1,9 @@
 {
-  "name": "clipvault",
+  "name": "clipcatch",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ClipVault — a persistent, local-first Windows clipboard manager with autonomous and Gemini-powered auto-titling.",
+  "description": "ClipCatch — a persistent, local-first Windows clipboard manager with autonomous and Gemini-powered auto-titling.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

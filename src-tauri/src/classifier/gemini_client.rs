@@ -10,7 +10,7 @@ const API_ROOT: &str = "https://generativelanguage.googleapis.com/v1beta";
 static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
-        .user_agent("ClipVault/0.1 (Windows clipboard manager)")
+        .user_agent("ClipCatch/0.1 (Windows clipboard manager)")
         // The API key travels in a custom header. Never follow a redirect to a
         // different origin, and never fall back to plain HTTP.
         .redirect(reqwest::redirect::Policy::none())
@@ -19,7 +19,7 @@ static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
         .expect("reqwest client")
 });
 
-static SYSTEM_PROMPT: &str = "You are ClipVault's clipboard titling engine. Reply with a single JSON object and nothing else.
+static SYSTEM_PROMPT: &str = "You are ClipCatch's clipboard titling engine. Reply with a single JSON object and nothing else.
 Schema: {\"title\": string, \"category\": \"code\"|\"link\"|\"command\"|\"note\"|\"contact\"|\"config\"|\"other\", \"tags\": string[]}.
 Rules:
 - title: 3 to 6 words, descriptive, sentence case, no surrounding quotes, no trailing period, maximum 70 characters.
@@ -366,7 +366,7 @@ fn truncate(value: &str, max_chars: usize) -> String {
 
 fn network_error(err: reqwest::Error) -> String {
     if err.is_timeout() {
-        "Gemini timed out. ClipVault kept the local title.".to_string()
+        "Gemini timed out. ClipCatch kept the local title.".to_string()
     } else if err.is_connect() {
         "Could not reach Gemini. Check your connection and try again.".to_string()
     } else {
@@ -387,7 +387,7 @@ fn api_error_message(code: u16, body: &str) -> String {
     match code {
         401 | 403 => format!("Gemini rejected the API key: {detail}"),
         404 => format!("That Gemini model is unavailable: {detail}"),
-        429 => "Gemini rate limit reached. ClipVault will retry.".to_string(),
+        429 => "Gemini rate limit reached. ClipCatch will retry.".to_string(),
         _ => format!("Gemini error ({code}): {detail}"),
     }
 }

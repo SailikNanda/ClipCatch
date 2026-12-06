@@ -784,14 +784,14 @@ mod tests {
     #[test]
     fn json_code_and_hex() {
         let result = classify_text(
-            "{\n  \"name\": \"ClipVault\",\n  \"version\": 1\n}",
-            source("code.exe", "settings.json - clipvault - Visual Studio Code"),
+            "{\n  \"name\": \"ClipCatch\",\n  \"version\": 1\n}",
+            source("code.exe", "settings.json - clipcatch - Visual Studio Code"),
         );
         assert_eq!(result.category, "config");
         assert!(result.title.starts_with("JSON Snippet"));
 
         let rust = "fn main() {\n    println!(\"hello\");\n}";
-        let result = classify_text(rust, source("code.exe", "main.rs - clipvault - Visual Studio Code"));
+        let result = classify_text(rust, source("code.exe", "main.rs - clipcatch - Visual Studio Code"));
         assert_eq!(result.category, "code");
         assert_eq!(result.title, "Rust Code — main.rs");
 

@@ -20,10 +20,10 @@ const CLIPBOARD_SETTLE_MS: u64 = 140;
 
 pub fn spawn(app: AppHandle) {
     let thread = std::thread::Builder::new()
-        .name("clipvault-clipboard".to_string())
+        .name("clipcatch-clipboard".to_string())
         .spawn(move || unsafe {
-            let class_name = to_wide("ClipVaultClipboardListener");
-            let window_name = to_wide("ClipVaultClipboardListener");
+            let class_name = to_wide("ClipCatchClipboardListener");
+            let window_name = to_wide("ClipCatchClipboardListener");
             let instance = GetModuleHandleW(std::ptr::null());
 
             let window_class = WNDCLASSW {
@@ -39,7 +39,7 @@ pub fn spawn(app: AppHandle) {
                 lpszClassName: class_name.as_ptr(),
             };
             if RegisterClassW(&window_class) == 0 {
-                eprintln!("[ClipVault] Could not register the clipboard listener window class.");
+                eprintln!("[ClipCatch] Could not register the clipboard listener window class.");
                 return;
             }
 
@@ -58,11 +58,11 @@ pub fn spawn(app: AppHandle) {
                 std::ptr::null_mut::<c_void>(),
             );
             if hwnd == 0 {
-                eprintln!("[ClipVault] Could not create the clipboard listener window.");
+                eprintln!("[ClipCatch] Could not create the clipboard listener window.");
                 return;
             }
             if AddClipboardFormatListener(hwnd) == 0 {
-                eprintln!("[ClipVault] Windows refused the clipboard format listener.");
+                eprintln!("[ClipCatch] Windows refused the clipboard format listener.");
                 return;
             }
 
@@ -90,7 +90,7 @@ pub fn spawn(app: AppHandle) {
         });
 
     if let Err(err) = thread {
-        eprintln!("[ClipVault] Could not start the clipboard listener thread: {err}");
+        eprintln!("[ClipCatch] Could not start the clipboard listener thread: {err}");
     }
 }
 

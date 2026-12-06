@@ -15,11 +15,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let paused = app.state::<AppState>().paused();
     app.manage(TrayState::default());
 
-    let open = MenuItem::with_id(app, "open", "Open ClipVault", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Open ClipCatch", true, None::<&str>)?;
     let quick = MenuItem::with_id(app, "quick", "Quick Access", true, None::<&str>)?;
     let pause = CheckMenuItem::with_id(app, "pause", "Pause capture", true, paused, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit ClipVault", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit ClipCatch", true, None::<&str>)?;
     let first_separator = PredefinedMenuItem::separator(app)?;
     let second_separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
@@ -45,9 +45,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .tooltip(if paused {
-            "ClipVault — capture paused"
+            "ClipCatch — capture paused"
         } else {
-            "ClipVault — clipboard history"
+            "ClipCatch — clipboard history"
         })
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => crate::show_main_window(app),
@@ -56,7 +56,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
                 let state = app.state::<AppState>();
                 let next = !state.paused();
                 if let Err(err) = commands::apply_capture_paused(app, next) {
-                    eprintln!("[ClipVault] Could not toggle capture: {err}");
+                    eprintln!("[ClipCatch] Could not toggle capture: {err}");
                 }
             }
             "settings" => {
@@ -114,9 +114,9 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
     });
     let _ = tray.set_icon(icon);
     let _ = tray.set_tooltip(Some(if paused {
-        "ClipVault — capture paused"
+        "ClipCatch — capture paused"
     } else {
-        "ClipVault — clipboard history"
+        "ClipCatch — clipboard history"
     }));
 }
 
@@ -124,7 +124,7 @@ fn base_icon(icon: &tauri::image::Image<'_>) -> tauri::image::Image<'static> {
     tauri::image::Image::new_owned(icon.rgba().to_vec(), icon.width(), icon.height())
 }
 
-/// Adds a small amber pause badge to the tray icon so a paused vault is visible
+/// Adds a small amber pause badge to the tray icon so paused capture is visible
 /// at a glance without changing the app window icon.
 fn paused_icon(icon: &tauri::image::Image<'_>) -> tauri::image::Image<'static> {
     let width = icon.width().max(1);

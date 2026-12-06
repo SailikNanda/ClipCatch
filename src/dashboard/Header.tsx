@@ -66,7 +66,7 @@ export function Header() {
       <div className="flex items-center gap-2.5">
         <Logo size={30} />
         <div className="flex items-baseline gap-2">
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">ClipVault</span>
+          <span className="text-[15px] font-semibold tracking-[-0.01em]">ClipCatch</span>
           <span className="rounded border border-line px-1.5 py-px font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-subtle">
             Local
           </span>

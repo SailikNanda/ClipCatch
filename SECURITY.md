@@ -1,6 +1,6 @@
 # Security Policy
 
-ClipVault keeps clipboard history on your PC. The only outbound requests are optional
+ClipCatch keeps clipboard history on your PC. The only outbound requests are optional
 Gemini API calls for model discovery and non-secret titling. API keys live in Windows
 Credential Manager.
 
@@ -15,7 +15,7 @@ Please use GitHub's private vulnerability reporting:
 
 1. Open the repository's **Security** tab.
 2. Choose **Report a vulnerability**.
-3. Include the ClipVault version, Windows version, reproduction steps and impact.
+3. Include the ClipCatch version, Windows version, reproduction steps and impact.
 
 Do not open a public issue for an unfixed vulnerability. You will get an acknowledgement
 as soon as possible, and credit in the release notes if you want it.

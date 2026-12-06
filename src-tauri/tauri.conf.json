@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ClipVault",
+  "productName": "ClipCatch",
   "version": "0.1.0",
-  "identifier": "com.clipvault.desktop",
+  "identifier": "com.clipcatch.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "ClipVault",
+        "title": "ClipCatch",
         "width": 1280,
         "height": 800,
         "minWidth": 960,
@@ -26,7 +26,7 @@
       },
       {
         "label": "overlay",
-        "title": "ClipVault Quick Access",
+        "title": "ClipCatch Quick Access",
         "width": 680,
         "height": 520,
         "center": true,
@@ -49,6 +49,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "ClipCatch",
+    "copyright": "Copyright (c) 2026 ClipCatch contributors",
+    "shortDescription": "A local-first Windows clipboard manager.",
+    "longDescription": "ClipCatch keeps your clipboard history on your PC with a Secret Firewall, full-text search, and optional Gemini-powered titles.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -1,8 +1,9 @@
 import sqlite3
 import sys
+from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
-conn = sqlite3.connect(r"S:\ClipCatch\data\clipvault.db")
+conn = sqlite3.connect(Path(__file__).resolve().parents[1] / "data" / "clipcatch.db")
 conn.row_factory = sqlite3.Row
 pattern = sys.argv[1] if len(sys.argv) > 1 else "%"
 rows = conn.execute(

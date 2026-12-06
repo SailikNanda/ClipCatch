@@ -90,12 +90,12 @@ export function ClipList() {
   const activeFilter =
     collection !== "all" || Boolean(query) || Boolean(sourceApp) || Boolean(tag);
 
-  const emptyTitle = activeFilter ? "No matching clips" : "Your vault is empty";
+  const emptyTitle = activeFilter ? "No matching clips" : "Your clipboard is empty";
   const emptyBody = activeFilter
     ? "Try a different search term, or clear the active filters."
     : settings?.capturePaused
       ? "Capture is paused. Resume it in the header, then copy something."
-      : "Copy text, an image or a group of files anywhere in Windows. ClipVault will catch it here.";
+      : "Copy text, an image or a group of files anywhere in Windows. ClipCatch will catch it here.";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-panel-2">

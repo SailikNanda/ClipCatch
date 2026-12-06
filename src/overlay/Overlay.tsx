@@ -184,7 +184,7 @@ export function Overlay() {
               value={searchValue}
               onChange={(event) => setSearchValue(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Search your vault…"
+              placeholder="Search your clips…"
               spellCheck={false}
               autoComplete="off"
               aria-label="Search clips"
@@ -280,7 +280,7 @@ export function Overlay() {
               <p className="mt-1 max-w-[260px] text-[11px] leading-relaxed text-muted">
                 {query
                   ? "Try a shorter search, or switch back to All."
-                  : "Copy something in Windows and it will appear in your vault."}
+                  : "Copy something in Windows and it will appear here."}
               </p>
               {filter !== "all" ? (
                 <button

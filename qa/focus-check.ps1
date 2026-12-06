@@ -18,7 +18,7 @@ function Describe([IntPtr]$handle) {
     return "$handle | $($text.ToString())"
 }
 
-$file = "S:\ClipCatch\qa\paste-target.txt"
+$file = Join-Path $PSScriptRoot "paste-target.txt"
 $notepad = Start-Process notepad.exe -ArgumentList "`"$file`"" -PassThru
 $deadline = (Get-Date).AddSeconds(15)
 do { Start-Sleep -Milliseconds 250; $notepad.Refresh() } while (-not $notepad.MainWindowHandle -and (Get-Date) -lt $deadline)
@@ -35,7 +35,7 @@ Start-Sleep -Milliseconds 60
 Start-Sleep -Milliseconds 900
 
 "AFTER=" + (Describe ([FocusCheck]::GetForegroundWindow()))
-$overlay = [FocusCheck]::FindWindow($null, "ClipVault Quick Access")
+$overlay = [FocusCheck]::FindWindow($null, "ClipCatch Quick Access")
 "OVERLAY_HANDLE=$overlay VISIBLE=$([FocusCheck]::IsWindowVisible($overlay))"
 Start-Sleep -Milliseconds 600
 "AFTER_1_5S=" + (Describe ([FocusCheck]::GetForegroundWindow()))

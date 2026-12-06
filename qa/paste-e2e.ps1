@@ -40,8 +40,8 @@ function Send-AltV {
 }
 
 $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-$file = "S:\ClipCatch\qa\paste-target-$stamp.txt"
-Set-Content -Path $file -Value "ClipVault paste target $stamp" -Encoding UTF8
+$file = Join-Path $PSScriptRoot "paste-target-$stamp.txt"
+Set-Content -Path $file -Value "ClipCatch paste target $stamp" -Encoding UTF8
 $notepad = Start-Process notepad.exe -ArgumentList "`"$file`"" -PassThru
 $deadline = (Get-Date).AddSeconds(15)
 do { Start-Sleep -Milliseconds 250; $notepad.Refresh() } while (-not $notepad.MainWindowHandle -and (Get-Date) -lt $deadline)

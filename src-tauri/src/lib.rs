@@ -32,15 +32,15 @@ pub fn run() {
                 .to_string_lossy()
                 .into_owned();
             eprintln!(
-                "[ClipVault] Storage {} is unavailable ({err}); using {fallback}.",
+                "[ClipCatch] Storage {} is unavailable ({err}); using {fallback}.",
                 cfg.storage_root
             );
             config::init_storage(&fallback)
         })
-        .unwrap_or_else(|err| panic!("ClipVault could not initialise storage: {err}"));
+        .unwrap_or_else(|err| panic!("ClipCatch could not initialise storage: {err}"));
 
     let conn = db::schema::open(&paths.db)
-        .unwrap_or_else(|err| panic!("ClipVault could not open its database: {err}"));
+        .unwrap_or_else(|err| panic!("ClipCatch could not open its database: {err}"));
     let ai_key = config::load_ai_key();
     let paused = cfg.capture_paused;
     let (ai_tx, ai_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -108,7 +108,7 @@ pub fn run() {
             ai::spawn_worker(handle.clone(), ai_rx);
 
             if let Err(err) = tray::build(&handle) {
-                eprintln!("[ClipVault] Could not create the tray icon: {err}");
+                eprintln!("[ClipCatch] Could not create the tray icon: {err}");
             }
             tray::set_paused(&handle, handle.state::<AppState>().paused());
 
@@ -128,7 +128,7 @@ pub fn run() {
                 )
             };
             if let Err(err) = shortcut::register(&handle, &shortcut_spec) {
-                eprintln!("[ClipVault] Quick-access shortcut not registered: {err}");
+                eprintln!("[ClipCatch] Quick-access shortcut not registered: {err}");
             }
 
             #[cfg(not(debug_assertions))]
@@ -185,7 +185,7 @@ pub fn run() {
             _ => {}
         })
         .build(tauri::generate_context!())
-        .expect("ClipVault failed to start");
+        .expect("ClipCatch failed to start");
 
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
@@ -247,7 +247,7 @@ fn show_overlay(app: &AppHandle) {
     };
 
     let foreground = context::win32_window::foreground_hwnd();
-    let target = if foreground == 0 || is_clipvault_window(app, foreground) {
+    let target = if foreground == 0 || is_clipcatch_window(app, foreground) {
         0
     } else {
         foreground
@@ -272,7 +272,7 @@ fn show_overlay(app: &AppHandle) {
     let _ = window.emit("overlay-opened", ());
 }
 
-fn is_clipvault_window(app: &AppHandle, hwnd: isize) -> bool {
+fn is_clipcatch_window(app: &AppHandle, hwnd: isize) -> bool {
     for label in ["main", "overlay"] {
         if let Some(window) = app.get_webview_window(label) {
             if let Ok(handle) = window.hwnd() {

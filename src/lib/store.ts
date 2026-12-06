@@ -628,7 +628,7 @@ async function bindEvents(
     get().toast(
       "info",
       "Clip is on your clipboard",
-      "ClipVault could not focus the previous app. Press Ctrl+V to paste it.",
+      "ClipCatch could not focus the previous app. Press Ctrl+V to paste it.",
     );
   });
   await api.onEvent<unknown>("main-opened", () => {

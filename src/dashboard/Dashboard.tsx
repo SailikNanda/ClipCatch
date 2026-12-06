@@ -61,7 +61,7 @@ export function Dashboard() {
         <div className="flex shrink-0 items-center gap-2.5 border-b border-danger/25 bg-danger-soft px-4 py-2 text-[12px] text-danger">
           <TriangleAlert size={14} />
           <span className="min-w-0 flex-1 truncate">
-            ClipVault could not load your library: {bootError}
+            ClipCatch could not load your library: {bootError}
           </span>
           <button
             type="button"

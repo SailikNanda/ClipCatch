@@ -204,8 +204,8 @@ export function Inspector() {
                 setTitleDraft(active.title);
                 setEditing(true);
               }}
-              className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.35] tracking-[-0.01em]"
-              title="Double-click to rename"
+              className="line-clamp-3 min-w-0 flex-1 break-words text-[15px] font-semibold leading-[1.35] tracking-[-0.01em]"
+              title={`${active.title}\n\nDouble-click to rename`}
             >
               {active.title}
             </h2>
@@ -288,7 +288,10 @@ export function Inspector() {
             ) : null}
             {active.contentType === "image" ? (
               <MetaRow label="Media">
-                <span className="text-[10.5px] text-subtle">
+                <span
+                  className="block truncate text-[10.5px] text-subtle"
+                  title={active.mediaPath ? basename(active.mediaPath) : undefined}
+                >
                   PNG stored locally{active.mediaPath ? ` · ${basename(active.mediaPath)}` : ""}
                 </span>
               </MetaRow>

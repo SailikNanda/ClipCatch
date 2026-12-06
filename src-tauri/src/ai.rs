@@ -11,7 +11,7 @@ pub fn spawn_worker(app: AppHandle, mut rx: UnboundedReceiver<i64>) {
         while let Some(clip_id) = rx.recv().await {
             match enrich_clip(&app, clip_id, false).await {
                 Ok(_) => {}
-                Err(err) => eprintln!("[ClipVault] AI titling skipped for clip {clip_id}: {err}"),
+                Err(err) => eprintln!("[ClipCatch] AI titling skipped for clip {clip_id}: {err}"),
             }
             tokio::time::sleep(std::time::Duration::from_millis(120)).await;
         }

@@ -51,7 +51,7 @@ export function Onboarding() {
       toast(
         "info",
         "Desktop only",
-        "Folder picking is available in the installed ClipVault app.",
+        "Folder picking is available in the installed ClipCatch app.",
       );
       return;
     }
@@ -60,7 +60,7 @@ export function Onboarding() {
         directory: true,
         multiple: false,
         defaultPath: path,
-        title: "Choose where ClipVault saves your clips",
+        title: "Choose where ClipCatch saves your clips",
       });
       if (typeof selection === "string" && selection.trim()) {
         setSelected(selection);
@@ -85,7 +85,7 @@ export function Onboarding() {
       <header className="flex h-[58px] shrink-0 items-center justify-between border-b border-line px-5">
         <div className="flex items-center gap-2.5">
           <Logo size={27} />
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">ClipVault</span>
+          <span className="text-[15px] font-semibold tracking-[-0.01em]">ClipCatch</span>
           <span className="rounded border border-line bg-panel px-1.5 py-0.5 font-mono text-[9px] tracking-[0.14em] text-subtle">
             LOCAL
           </span>
@@ -107,8 +107,8 @@ export function Onboarding() {
             kept close.
           </h1>
           <p className="mt-4 max-w-[410px] text-[13px] leading-[1.65] text-muted">
-            ClipVault keeps the things you copy within reach, without sending your
-            history to a server. First, choose where the vault should live.
+            ClipCatch keeps the things you copy within reach, without sending your
+            history to a server. First, choose where your history should live.
           </p>
 
           <div className="mt-8 space-y-4">
@@ -208,7 +208,7 @@ export function Onboarding() {
                 {busy ? (
                   <>
                     <Loader2 size={14} className="animate-spin" />
-                    Preparing your vault…
+                    Preparing your library…
                   </>
                 ) : (
                   <>

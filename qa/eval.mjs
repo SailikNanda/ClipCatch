@@ -1,6 +1,9 @@
 import fs from "node:fs";
+import os from "node:os";
 
 const expression = fs.readFileSync(process.argv[2], "utf8");
+const temp = process.env.TEMP || process.env.TMP || os.tmpdir();
+const prelude = `window.__QA_TEMP__ = ${JSON.stringify(temp)};\n`;
 const wantedLabel = process.argv[3] ?? null;
 const targets = (await (await fetch(`http://127.0.0.1:${process.env.CDP_PORT ?? 9222}/json/list`)).json()).filter(
   (target) => target.type === "page",
@@ -49,7 +52,7 @@ for (const target of targets) {
     );
     const label = labelResponse.result?.result?.value ?? null;
     if (wantedLabel && label !== wantedLabel) continue;
-    const response = await evaluate(target, expression);
+    const response = await evaluate(target, prelude + expression);
     const value = response.result?.result?.value ?? response.result?.result?.description ?? response;
     console.log(JSON.stringify({ target: target.id, label, value }, null, 2));
   } catch (error) {

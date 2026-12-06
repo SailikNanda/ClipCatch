@@ -49,7 +49,7 @@ pub fn handle_update(app: &AppHandle) {
         Ok(Some(raw)) => raw,
         Ok(None) => return,
         Err(err) => {
-            eprintln!("[ClipVault] Clipboard read skipped: {err}");
+            eprintln!("[ClipCatch] Clipboard read skipped: {err}");
             return;
         }
     };
@@ -86,7 +86,7 @@ pub fn handle_update(app: &AppHandle) {
                 prepared.new_clip.thumb_path = Some(thumb_path);
             }
             Err(err) => {
-                eprintln!("[ClipVault] Image could not be saved: {err}");
+                eprintln!("[ClipCatch] Image could not be saved: {err}");
                 return;
             }
         }
@@ -100,7 +100,7 @@ pub fn handle_update(app: &AppHandle) {
         match queries::insert_or_touch(&conn, &prepared.new_clip, false, now) {
             Ok(result) => result,
             Err(err) => {
-                eprintln!("[ClipVault] Could not persist clipboard item: {err}");
+                eprintln!("[ClipCatch] Could not persist clipboard item: {err}");
                 return;
             }
         }
@@ -260,6 +260,8 @@ fn normalize_text(text: &str) -> String {
 
 pub fn hash_text(text: &str) -> String {
     let mut hasher = Sha256::new();
+    // Stable hash namespaces: changing these would create duplicates for clips
+    // captured before the ClipCatch rename, so they keep the original prefix.
     hasher.update(b"clipvault-text-v1");
     hasher.update(text.as_bytes());
     hex::encode(hasher.finalize())

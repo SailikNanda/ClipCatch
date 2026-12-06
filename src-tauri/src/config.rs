@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 pub const AI_PROVIDER: &str = "gemini";
 pub const DEFAULT_AI_MODEL: &str = "gemini-3.5-flash-lite";
 pub const FALLBACK_AI_MODEL: &str = "gemini-3.1-flash-lite";
-const KEYRING_SERVICE: &str = "ClipVault";
+const KEYRING_SERVICE: &str = "ClipCatch";
+const LEGACY_KEYRING_SERVICE: &str = "ClipVault";
 const KEYRING_ACCOUNT: &str = "gemini_api_key";
+const LEGACY_STORAGE_ENV: &str = "CLIPVAULT_STORAGE_ROOT";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -62,22 +64,36 @@ impl Default for AppConfig {
 }
 
 pub fn default_storage_root() -> String {
-    if let Ok(custom) = std::env::var("CLIPVAULT_STORAGE_ROOT") {
-        if !custom.trim().is_empty() {
-            return custom;
+    for key in ["CLIPCATCH_STORAGE_ROOT", LEGACY_STORAGE_ENV] {
+        if let Ok(custom) = std::env::var(key) {
+            if !custom.trim().is_empty() {
+                return custom;
+            }
         }
     }
-    config_dir()
-        .join("data")
-        .to_string_lossy()
-        .into_owned()
+    let current = config_dir().join("data");
+    if !current.exists() {
+        let legacy = legacy_config_dir().join("data");
+        if legacy.exists() {
+            return legacy.to_string_lossy().into_owned();
+        }
+    }
+    current.to_string_lossy().into_owned()
 }
 
-pub fn config_dir() -> PathBuf {
+fn app_data_dir(name: &str) -> PathBuf {
     let base = std::env::var("LOCALAPPDATA")
         .or_else(|_| std::env::var("APPDATA"))
         .unwrap_or_else(|_| ".".to_string());
-    Path::new(&base).join("ClipVault")
+    Path::new(&base).join(name)
+}
+
+pub fn config_dir() -> PathBuf {
+    app_data_dir("ClipCatch")
+}
+
+fn legacy_config_dir() -> PathBuf {
+    app_data_dir("ClipVault")
 }
 
 pub fn config_path() -> PathBuf {
@@ -86,6 +102,15 @@ pub fn config_path() -> PathBuf {
 
 pub fn load_config() -> AppConfig {
     let path = config_path();
+    if !path.exists() {
+        let legacy = legacy_config_dir().join("config.json");
+        if legacy.exists() {
+            if let Some(parent) = path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let _ = fs::copy(&legacy, &path);
+        }
+    }
     let existed = path.exists();
     match fs::read_to_string(&path) {
         Ok(raw) => match serde_json::from_str::<AppConfig>(&raw) {
@@ -110,7 +135,7 @@ pub fn load_config() -> AppConfig {
                 cfg
             }
             Err(err) => {
-                eprintln!("[ClipVault] Could not parse config.json: {err}. Using defaults.");
+                eprintln!("[ClipCatch] Could not parse config.json: {err}. Using defaults.");
                 let mut cfg = AppConfig::default();
                 cfg.onboarding_complete = existed;
                 cfg
@@ -162,7 +187,7 @@ impl StoragePaths {
                 .map_err(|e| format!("Unable to create {}: {e}", dir.display()))?;
         }
         Ok(Self {
-            db: root_path.join("clipvault.db"),
+            db: migrate_db_filename(&root_path),
             root: root_path,
             images,
             thumbs,
@@ -196,6 +221,32 @@ impl StoragePaths {
 
 pub fn init_storage(root: &str) -> Result<StoragePaths, String> {
     StoragePaths::new(root)
+}
+
+/// Rename the database created before the ClipCatch rename. The app is not
+/// running yet when storage initialises, so the SQLite file and its WAL sidecars
+/// can be moved without opening a connection. If the move fails (for example,
+/// another process holds the file), keep using the legacy path instead of
+/// silently starting with an empty database.
+fn migrate_db_filename(root: &Path) -> PathBuf {
+    let current = root.join("clipcatch.db");
+    let legacy = root.join("clipvault.db");
+    if !current.exists() && legacy.exists() {
+        match fs::rename(&legacy, &current) {
+            Ok(()) => {
+                for suffix in ["-wal", "-shm"] {
+                    let from = root.join(format!("clipvault.db{suffix}"));
+                    let to = root.join(format!("clipcatch.db{suffix}"));
+                    if from.exists() && !to.exists() {
+                        let _ = fs::rename(from, to);
+                    }
+                }
+                return current;
+            }
+            Err(_) => return legacy,
+        }
+    }
+    current
 }
 
 pub fn migrate_storage(
@@ -246,11 +297,23 @@ pub fn copy_dir_contents(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn load_ai_key() -> Option<String> {
-    keyring::Entry::new(KEYRING_SERVICE, KEYRING_ACCOUNT)
+fn read_key(service: &str) -> Option<String> {
+    keyring::Entry::new(service, KEYRING_ACCOUNT)
         .ok()
         .and_then(|entry| entry.get_password().ok())
         .filter(|key| !key.trim().is_empty())
+}
+
+pub fn load_ai_key() -> Option<String> {
+    if let Some(key) = read_key(KEYRING_SERVICE) {
+        return Some(key);
+    }
+    // Users who added a key before the ClipCatch rename keep their key.
+    let legacy = read_key(LEGACY_KEYRING_SERVICE)?;
+    if save_ai_key(&legacy).is_ok() {
+        let _ = delete_key(LEGACY_KEYRING_SERVICE);
+    }
+    Some(legacy)
 }
 
 pub fn save_ai_key(key: &str) -> Result<(), String> {
@@ -261,12 +324,42 @@ pub fn save_ai_key(key: &str) -> Result<(), String> {
         .map_err(|e| format!("Unable to store the API key securely: {e}"))
 }
 
-pub fn delete_ai_key() -> Result<(), String> {
-    let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_ACCOUNT)
+fn delete_key(service: &str) -> Result<(), String> {
+    let entry = keyring::Entry::new(service, KEYRING_ACCOUNT)
         .map_err(|e| format!("Windows Credential Manager unavailable: {e}"))?;
     match entry.delete_credential() {
         Ok(()) => Ok(()),
         Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(format!("Unable to remove the stored API key: {e}")),
+    }
+}
+
+pub fn delete_ai_key() -> Result<(), String> {
+    delete_key(KEYRING_SERVICE)?;
+    delete_key(LEGACY_KEYRING_SERVICE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renames_legacy_database_and_sidecars() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("clipcatch-config-test-{stamp}"));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("clipvault.db"), b"db").unwrap();
+        fs::write(root.join("clipvault.db-wal"), b"wal").unwrap();
+
+        let path = migrate_db_filename(&root);
+
+        assert_eq!(path, root.join("clipcatch.db"));
+        assert!(root.join("clipcatch.db").exists());
+        assert!(root.join("clipcatch.db-wal").exists());
+        assert!(!root.join("clipvault.db").exists());
+        let _ = fs::remove_dir_all(&root);
     }
 }

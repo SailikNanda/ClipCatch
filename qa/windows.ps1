@@ -16,7 +16,7 @@ public class WinEnum {
 }
 "@
 
-$pidTarget = (Get-Process clipvault | Where-Object { $_.MainWindowTitle -ne "" } | Select-Object -First 1).Id
+$pidTarget = (Get-Process clipcatch | Where-Object { $_.MainWindowTitle -ne "" } | Select-Object -First 1).Id
 $rows = New-Object System.Collections.Generic.List[object]
 $callback = [WinEnum+EnumWindowsProc]{
     param($hwnd, $lparam)

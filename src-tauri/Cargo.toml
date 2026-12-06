@@ -1,13 +1,13 @@
 [package]
-name = "clipvault"
+name = "clipcatch"
 version = "0.1.0"
-description = "ClipVault — persistent local clipboard manager with autonomous and Gemini AI titling"
-authors = ["ClipVault"]
+description = "ClipCatch — persistent local clipboard manager with autonomous and Gemini AI titling"
+authors = ["ClipCatch"]
 license = "MIT"
 edition = "2021"
 
 [lib]
-name = "clipvault_lib"
+name = "clipcatch_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

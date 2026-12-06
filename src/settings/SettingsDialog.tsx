@@ -52,7 +52,7 @@ const tabTitles: Record<SettingsTab, { title: string; description: string }> = {
     description: "The Secret Firewall, excluded apps and backup controls.",
   },
   about: {
-    title: "About ClipVault",
+    title: "About ClipCatch",
     description: "A persistent, local-first clipboard for Windows.",
   },
 };
@@ -114,7 +114,7 @@ export function SettingsDialog() {
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="ClipVault settings"
+        aria-label="ClipCatch settings"
         className="animate-rise-in flex h-[620px] max-h-[calc(100vh-40px)] w-[900px] max-w-[calc(100vw-40px)] overflow-hidden rounded-2xl border border-line-strong bg-panel"
       >
         <div className="flex w-[208px] shrink-0 flex-col border-r border-line bg-panel-2">
@@ -123,7 +123,7 @@ export function SettingsDialog() {
             <div>
               <p className="text-[13px] font-semibold">Settings</p>
               <p className="font-mono text-[9px] uppercase tracking-[0.13em] text-subtle">
-                ClipVault
+                ClipCatch
               </p>
             </div>
           </div>
@@ -238,7 +238,7 @@ function GeneralTab() {
 
   const changeStorage = async () => {
     if (!api.isTauri) {
-      toast("info", "Desktop only", "Storage folders are picked in the ClipVault desktop app.");
+      toast("info", "Desktop only", "Storage folders are picked in the ClipCatch desktop app.");
       return;
     }
     setChangingStorage(true);
@@ -247,7 +247,7 @@ function GeneralTab() {
         directory: true,
         multiple: false,
         defaultPath: settings.storageRoot,
-        title: "Choose a ClipVault storage folder",
+        title: "Choose a ClipCatch storage folder",
       });
       if (typeof selection === "string" && selection !== settings.storageRoot) {
         await saveSettings({ storageRoot: selection });
@@ -272,7 +272,7 @@ function GeneralTab() {
       <SettingsSection title="Startup">
         <div className="rounded-xl border border-line bg-panel-2 px-3">
           <SettingRow
-            title="Launch ClipVault at login"
+            title="Launch ClipCatch at login"
             description="Start quietly in the tray so clipboard history survives a reboot."
           >
             <Switch
@@ -759,12 +759,12 @@ function PrivacyTab() {
     }
     setBackupBusy("export");
     try {
-      const defaultPath = `ClipVault-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      const defaultPath = `ClipCatch-backup-${new Date().toISOString().slice(0, 10)}.zip`;
       const path = api.isTauri
         ? await save({
             defaultPath,
-            title: "Export ClipVault backup",
-            filters: [{ name: "ClipVault backup", extensions: ["zip"] }],
+            title: "Export ClipCatch backup",
+            filters: [{ name: "ClipCatch backup", extensions: ["zip"] }],
           })
         : defaultPath;
       if (!path) return;
@@ -786,10 +786,10 @@ function PrivacyTab() {
       const selection = api.isTauri
         ? await open({
             multiple: false,
-            title: "Import a ClipVault backup",
-            filters: [{ name: "ClipVault backup", extensions: ["zip"] }],
+            title: "Import a ClipCatch backup",
+            filters: [{ name: "ClipCatch backup", extensions: ["zip"] }],
           })
-        : "ClipVault-backup-demo.zip";
+        : "ClipCatch-backup-demo.zip";
       if (typeof selection !== "string") return;
       const stats = await api.importBackup(selection, backupPassword.trim() || undefined);
       await refresh({ silent: true });
@@ -1061,7 +1061,7 @@ function AboutTab() {
         <Logo size={44} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-[15px] font-semibold">ClipVault</h3>
+            <h3 className="text-[15px] font-semibold">ClipCatch</h3>
             <span className="rounded border border-line px-1.5 py-px font-mono text-[9px] text-subtle">
               v{settings.version}
             </span>
@@ -1128,7 +1128,7 @@ function AboutTab() {
         <div className="flex items-start gap-2.5 rounded-xl border border-brand/25 bg-brand-soft p-3">
           <ShieldCheck size={15} className="mt-px shrink-0 text-brand" />
           <p className="text-[10.5px] leading-[1.6] text-muted">
-            ClipVault stores everything on this machine. The only network requests are Gemini
+            ClipCatch stores everything on this machine. The only network requests are Gemini
             title calls when you enable AI and add a key. The Secret Firewall strips credentials
             in Rust before those requests are built. Backups never contain your API key.
           </p>
