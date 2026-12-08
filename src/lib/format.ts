@@ -137,7 +137,7 @@ export function appDisplayName(app: string | null | undefined): string {
 
 export function collectionLabel(collection: string): string {
   const labels: Record<string, string> = {
-    all: "All Clips",
+    all: "All clips",
     pinned: "Pinned",
     today: "Today",
     secrets: "Secrets",
@@ -146,7 +146,7 @@ export function collectionLabel(collection: string): string {
     images: "Images",
     files: "Files",
   };
-  return labels[collection] ?? "All Clips";
+  return labels[collection] ?? "All clips";
 }
 
 export function titleSourceLabel(source: string): string {

@@ -8,31 +8,31 @@ export function StatusBar() {
   const settings = useAppStore((state) => state.settings);
 
   return (
-    <footer className="flex h-[27px] shrink-0 items-center gap-3 border-t border-line bg-panel px-3 font-mono text-[9.5px] text-subtle">
+    <footer className="flex h-[26px] shrink-0 items-center gap-2.5 border-t border-line bg-panel px-3 text-[10.5px] text-subtle">
       <span className="flex items-center gap-1.5">
         <span
           className={`size-1.5 rounded-full ${
-            paused ? "bg-amber" : "bg-emerald-400"
+            paused ? "bg-amber" : "bg-emerald-500"
           }`}
           aria-hidden="true"
         />
         {paused ? "Capture paused" : "Watching clipboard"}
       </span>
-      <span className="text-line-strong">/</span>
+      <span className="text-line-strong">·</span>
       <span className="tabular-nums">
         {compactCount(facets?.total ?? 0)} clips · {facets?.pinned ?? 0} pinned ·{" "}
         {facets?.secrets ?? 0} secrets
       </span>
       <span className="ml-auto hidden items-center gap-1.5 lg:flex">
-        <ShieldCheck size={10} className="text-brand/80" />
+        <ShieldCheck size={10} className="text-subtle" />
         Stored only on this device
       </span>
-      <span className="hidden text-line-strong xl:inline">/</span>
+      <span className="hidden text-line-strong xl:inline">·</span>
       <span className="hidden xl:inline">
         {parseShortcutParts(settings?.overlayShortcut ?? "Alt+V").join("+")} quick access
       </span>
-      <span className="text-line-strong">/</span>
-      <span>v{settings?.version ?? "0.1.0"}</span>
+      <span className="text-line-strong">·</span>
+      <span className="tabular-nums">v{settings?.version ?? "0.1.0"}</span>
     </footer>
   );
 }

@@ -490,7 +490,7 @@ let settings: AppSettings = {
     "RoboForm.exe",
   ],
   retentionDays: null,
-  theme: "dark",
+  theme: "light",
   capturePaused: false,
   hasAiKey: true,
   aiModels: defaultModels,

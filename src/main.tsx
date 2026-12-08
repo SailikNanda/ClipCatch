@@ -21,7 +21,7 @@ function detectOverlay(): boolean {
 }
 
 const isOverlay = detectOverlay();
-document.documentElement.dataset.theme = "dark";
+document.documentElement.dataset.theme = "light";
 if (isOverlay) {
   document.body.classList.add("overlay-body");
 }

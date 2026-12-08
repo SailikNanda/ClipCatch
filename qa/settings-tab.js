@@ -2,7 +2,7 @@
   const dialog = document.querySelector('[role="dialog"]');
   if (!dialog) return { found: false };
   const tab = [...dialog.querySelectorAll("nav button")].find(
-    (entry) => entry.innerText.replace(/\s+/g, " ").trim() === process?.env?.TAB,
+    (entry) => entry.innerText.replace(/\s+/g, " ").trim() === window.__QA_TAB__,
   );
   if (!tab) {
     return {

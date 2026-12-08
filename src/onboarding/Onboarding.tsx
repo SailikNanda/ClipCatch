@@ -82,31 +82,27 @@ export function Onboarding() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-canvas text-fg">
-      <header className="flex h-[58px] shrink-0 items-center justify-between border-b border-line px-5">
+      <header className="flex h-[56px] shrink-0 items-center justify-between border-b border-line bg-panel px-5">
         <div className="flex items-center gap-2.5">
-          <Logo size={27} />
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">ClipCatch</span>
-          <span className="rounded border border-line bg-panel px-1.5 py-0.5 font-mono text-[9px] tracking-[0.14em] text-subtle">
-            LOCAL
-          </span>
+          <Logo size={26} />
+          <span className="text-[14.5px] font-semibold tracking-[-0.01em]">ClipCatch</span>
+          <span className="text-[10.5px] text-subtle">Local</span>
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-subtle">
-          <ShieldCheck size={13} className="text-brand" />
+        <div className="flex items-center gap-1.5 text-[11px] text-subtle">
+          <ShieldCheck size={12} />
           On-device by design
         </div>
       </header>
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[1.05fr_1fr]">
         <section className="hidden flex-col justify-center border-r border-line px-12 lg:flex xl:px-16">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
-            Welcome
-          </p>
-          <h1 className="mt-3 max-w-[430px] text-[34px] font-semibold leading-[1.08] tracking-[-0.025em]">
+          <p className="text-[11px] font-semibold text-muted">Welcome</p>
+          <h1 className="mt-2.5 max-w-[430px] text-[32px] font-semibold leading-[1.1] tracking-[-0.025em]">
             Your clipboard,
             <br />
             kept close.
           </h1>
-          <p className="mt-4 max-w-[410px] text-[13px] leading-[1.65] text-muted">
+          <p className="mt-4 max-w-[410px] text-[12.5px] leading-[1.65] text-muted">
             ClipCatch keeps the things you copy within reach, without sending your
             history to a server. First, choose where your history should live.
           </p>
@@ -114,11 +110,11 @@ export function Onboarding() {
           <div className="mt-8 space-y-4">
             {features.map(({ icon: Icon, title, body }) => (
               <div key={title} className="flex gap-3">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-panel text-brand">
-                  <Icon size={15} strokeWidth={1.9} />
+                <span className="grid size-8 shrink-0 place-items-center rounded-md border border-line bg-panel-2 text-muted">
+                  <Icon size={15} strokeWidth={1.8} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-semibold">{title}</p>
+                  <p className="text-[12.5px] font-medium">{title}</p>
                   <p className="mt-0.5 max-w-[360px] text-[11.5px] leading-[1.5] text-muted">
                     {body}
                   </p>
@@ -127,8 +123,8 @@ export function Onboarding() {
             ))}
           </div>
 
-          <div className="mt-10 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-subtle">
-            <span className="size-1.5 rounded-full bg-brand" />
+          <div className="mt-10 flex items-center gap-2 text-[10.5px] text-subtle">
+            <span className="size-1.5 rounded-full bg-emerald-500" />
             Windows 10/11 · v{settings.version}
           </div>
         </section>
@@ -140,27 +136,25 @@ export function Onboarding() {
                 event.preventDefault();
                 void submit();
               }}
-              className="rounded-2xl border border-line bg-panel p-5"
+              className="rounded-lg border border-line bg-panel p-5"
             >
               <div className="flex items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
-                  <FolderCog size={19} strokeWidth={1.9} />
+                <span className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-panel-2 text-muted">
+                  <FolderCog size={17} strokeWidth={1.8} />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-[15px] font-semibold">Choose where to save</h2>
+                  <h2 className="text-[14.5px] font-semibold">Choose where to save</h2>
                   <p className="mt-0.5 text-[11.5px] text-muted">
                     Database, images and backups live together.
                   </p>
                 </div>
               </div>
 
-              <div className="mt-5 rounded-xl border border-line bg-panel-2 p-3">
+              <div className="mt-5 rounded-md border border-line bg-panel-2 p-3">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-subtle">
-                    Storage folder
-                  </p>
+                  <p className="text-[10.5px] font-medium text-subtle">Storage folder</p>
                   {isRecommended ? (
-                    <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-brand">
+                    <span className="rounded border border-line bg-panel px-1.5 py-0.5 text-[9.5px] font-medium text-muted">
                       Recommended
                     </span>
                   ) : null}
@@ -175,7 +169,7 @@ export function Onboarding() {
                   <button
                     type="button"
                     onClick={() => void chooseFolder()}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 text-[11px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+                    className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 text-[11px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
                   >
                     <FolderOpen size={12} />
                     Choose folder…
@@ -184,7 +178,7 @@ export function Onboarding() {
                     <button
                       type="button"
                       onClick={() => setSelected(null)}
-                      className="flex h-8 items-center rounded-lg px-2 text-[11px] font-medium text-subtle transition-colors hover:text-fg"
+                      className="flex h-8 items-center rounded-md px-2 text-[11px] font-medium text-subtle transition-colors hover:text-fg"
                     >
                       Use recommended
                     </button>
@@ -192,7 +186,7 @@ export function Onboarding() {
                 </div>
               </div>
 
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-panel-2 px-3 py-2.5 text-[11px] leading-[1.5] text-muted">
+              <div className="mt-3 flex items-start gap-2 rounded-md border border-line bg-panel-2 px-3 py-2.5 text-[11px] leading-[1.5] text-muted">
                 <Info size={13} className="mt-0.5 shrink-0 text-subtle" />
                 <span>
                   You can change this later in Settings. Existing clips move with the
@@ -203,7 +197,7 @@ export function Onboarding() {
               <button
                 type="submit"
                 disabled={busy}
-                className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand-strong text-[12.5px] font-semibold text-[#04211e] transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="mt-5 flex h-9 w-full items-center justify-center gap-2 rounded-md bg-brand-strong text-[12px] font-medium text-on-brand transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 {busy ? (
                   <>

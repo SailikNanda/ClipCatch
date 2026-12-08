@@ -26,8 +26,8 @@ export function Switch({
       }`}
     >
       <span
-        className={`absolute top-[2px] size-4 rounded-full transition-transform duration-150 ${
-          checked ? "translate-x-[18px] bg-[#04211e]" : "translate-x-[2px] bg-muted"
+        className={`absolute top-[2px] size-4 rounded-full shadow-sm transition-transform duration-150 ${
+          checked ? "translate-x-[18px] bg-on-brand" : "translate-x-[2px] bg-subtle"
         }`}
       />
     </button>
@@ -39,26 +39,41 @@ export function SettingRow({
   description,
   children,
   alignTop = false,
+  stack = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   alignTop?: boolean;
+  stack?: boolean;
 }) {
+  const heading = (
+    <div className="min-w-0 flex-1">
+      <p className="text-[13px] font-medium text-fg">{title}</p>
+      {description ? (
+        <p className="mt-0.5 max-w-[420px] text-[12px] leading-[1.5] text-muted">
+          {description}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  if (stack) {
+    return (
+      <div className="border-b border-line py-4 last:border-b-0">
+        {heading}
+        <div className="mt-3 flex items-center">{children}</div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`flex gap-6 border-b border-line py-4 last:border-b-0 ${
         alignTop ? "items-start" : "items-center"
       }`}
     >
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium text-fg">{title}</p>
-        {description ? (
-          <p className="mt-0.5 max-w-[420px] text-[12px] leading-[1.5] text-muted">
-            {description}
-          </p>
-        ) : null}
-      </div>
+      {heading}
       <div className="flex shrink-0 items-center">{children}</div>
     </div>
   );
@@ -75,9 +90,7 @@ export function SettingsSection({
 }) {
   return (
     <section className="mb-6 last:mb-0">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle">
-        {title}
-      </h3>
+      <h3 className="text-[12px] font-semibold text-fg">{title}</h3>
       {description ? (
         <p className="mt-1 text-[12px] leading-[1.5] text-muted">{description}</p>
       ) : null}
@@ -119,10 +132,10 @@ export function ConfirmAction({
       <button
         type="button"
         onClick={() => setArmed(true)}
-        className={`rounded-lg border px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-150 ${
+        className={`rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors duration-150 ${
           tone === "danger"
-            ? "border-danger/40 text-danger hover:bg-danger-soft"
-            : "border-brand/40 text-brand hover:bg-brand-soft"
+            ? "border-line-strong text-danger hover:bg-danger-soft"
+            : "border-line-strong text-fg hover:bg-panel-3"
         }`}
       >
         {label}
@@ -149,14 +162,14 @@ export function ConfirmAction({
             setArmed(false);
           }
         }}
-        className="rounded-lg bg-danger px-3 py-1.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="rounded-md bg-danger px-3 py-1.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
       >
         {busy ? "Working…" : confirmLabel}
       </button>
       <button
         type="button"
         onClick={() => setArmed(false)}
-        className="rounded-lg px-2 py-1.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-panel-3 hover:text-fg"
+        className="rounded-md px-2 py-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-panel-3 hover:text-fg"
       >
         Cancel
       </button>

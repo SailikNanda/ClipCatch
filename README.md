@@ -10,20 +10,20 @@ A local-first clipboard manager for Windows 10/11 — instant search, a keyboard
 Quick Access overlay, a Secret Firewall, and optional Gemini-powered titles.
 
 <p>
-  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0D9488?style=flat-square&amp;logo=windows&amp;logoColor=white" />
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1C1917?style=flat-square&amp;logo=windows&amp;logoColor=white" />
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&amp;logo=tauri&amp;logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&amp;logo=react&amp;logoColor=0A0F15" />
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-EA580C?style=flat-square&amp;logo=rust&amp;logoColor=white" />
-  <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-0D9488?style=flat-square" />
-  <img alt="Local-first" src="https://img.shields.io/badge/Local--first-0D9488?style=flat-square" />
+  <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-1C1917?style=flat-square" />
+  <img alt="Local-first" src="https://img.shields.io/badge/Local--first-1C1917?style=flat-square" />
 </p>
 
 <p>
   <a href="../../releases/latest">
-    <img src="https://img.shields.io/badge/-Download%20for%20Windows-0D9488?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download ClipCatch for Windows" />
+    <img src="https://img.shields.io/badge/-Download%20for%20Windows-1C1917?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download ClipCatch for Windows" />
   </a>
   <a href="#build-from-source">
-    <img src="https://img.shields.io/badge/-Build%20from%20source-0A0F15?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Build ClipCatch from source" />
+    <img src="https://img.shields.io/badge/-Build%20from%20source-57534E?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Build ClipCatch from source" />
   </a>
 </p>
 
@@ -54,8 +54,8 @@ ClipCatch takes the opposite approach.
 - **Local by default.** Your history lives in a SQLite database on your PC. There is no
   account, no sync service, and no telemetry.
 - **Keyboard first.** `Alt+V` opens Quick Access over any app. Type, arrow, `Enter`.
-- **Calm by default.** A quiet dark interface, a tray-first workflow, and a capture pause
-  switch for when you do not want to be recorded.
+- **Calm by default.** A clean, quiet interface, a tray-first workflow, and a capture
+  pause switch for when you do not want to be recorded.
 - **Useful AI, optional AI.** Local rules title most clips. Gemini can polish the rest,
   but the Secret Firewall blocks credentials before anything is sent.
 
@@ -75,7 +75,7 @@ ClipCatch takes the opposite approach.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/overlay-dark.png" alt="ClipCatch Quick Access overlay" width="620" />
+  <img src="docs/screenshots/overlay-light.png" alt="ClipCatch Quick Access overlay" width="620" />
 </p>
 
 <p align="center"><sub>Quick Access — search, filter, and paste without leaving the keyboard</sub></p>
@@ -96,7 +96,7 @@ ClipCatch takes the opposite approach.
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/onboarding-dark.png" alt="ClipCatch first-run storage setup" width="100%" />
+  <img src="docs/screenshots/onboarding-light.png" alt="ClipCatch first-run storage setup" width="100%" />
 </p>
 
 <p align="center"><sub>First run — choose where your history lives, then start capturing</sub></p>
@@ -282,7 +282,7 @@ clipcatch/
 | Retention | Keep forever | 7 days to 1 year |
 | Autostart | On | Toggle in Settings |
 | Start minimized | Off | Launch quietly to the tray |
-| Theme | Dark | Light and system themes supported |
+| Theme | Light | Dark and system themes supported |
 | AI | Optional | Add a Gemini key in Settings → AI & Gemini |
 
 ### Backup and restore

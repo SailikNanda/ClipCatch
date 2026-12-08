@@ -18,26 +18,24 @@ type IconSpec = { icon: LucideIcon; tone: string };
 export function clipIconSpec(
   clip: Pick<ClipItem, "category" | "contentType" | "isSecret">,
 ): IconSpec {
-  if (clip.isSecret) return { icon: KeyRound, tone: "text-rose-500 bg-rose-500/10" };
-  if (clip.contentType === "image")
-    return { icon: Image, tone: "text-violet-500 bg-violet-500/10" };
-  if (clip.contentType === "files")
-    return { icon: FolderOpen, tone: "text-amber-500 bg-amber-500/10" };
+  if (clip.isSecret) return { icon: KeyRound, tone: "text-danger bg-danger-soft" };
+  if (clip.contentType === "image") return { icon: Image, tone: "text-muted bg-panel-3" };
+  if (clip.contentType === "files") return { icon: FolderOpen, tone: "text-muted bg-panel-3" };
   switch (clip.category) {
     case "code":
-      return { icon: Code2, tone: "text-sky-500 bg-sky-500/10" };
+      return { icon: Code2, tone: "text-muted bg-panel-3" };
     case "link":
-      return { icon: Link2, tone: "text-cyan-600 bg-cyan-500/10" };
+      return { icon: Link2, tone: "text-muted bg-panel-3" };
     case "command":
-      return { icon: Terminal, tone: "text-emerald-500 bg-emerald-500/10" };
+      return { icon: Terminal, tone: "text-muted bg-panel-3" };
     case "note":
-      return { icon: StickyNote, tone: "text-amber-500 bg-amber-500/10" };
+      return { icon: StickyNote, tone: "text-muted bg-panel-3" };
     case "contact":
-      return { icon: Mail, tone: "text-violet-500 bg-violet-500/10" };
+      return { icon: Mail, tone: "text-muted bg-panel-3" };
     case "config":
-      return { icon: Settings2, tone: "text-slate-400 bg-slate-500/10" };
+      return { icon: Settings2, tone: "text-muted bg-panel-3" };
     default:
-      return { icon: FileText, tone: "text-slate-400 bg-slate-500/10" };
+      return { icon: FileText, tone: "text-muted bg-panel-3" };
   }
 }
 
@@ -53,11 +51,11 @@ export function ClipIcon({
   const { icon: Icon, tone } = clipIconSpec(clip);
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-[9px] ${tone} ${className}`}
+      className={`grid shrink-0 place-items-center rounded-md border border-line ${tone} ${className}`}
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <Icon size={Math.round(size * 0.47)} strokeWidth={1.9} />
+      <Icon size={Math.round(size * 0.46)} strokeWidth={1.8} />
     </span>
   );
 }

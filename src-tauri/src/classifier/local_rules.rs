@@ -52,7 +52,7 @@ static GOOGLE_OAUTH: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"ya29\.[A-Za-z0-9_\-]{20,}").unwrap());
 static PASSWORD_ASSIGNMENT: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
-        r#"(?i)(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key)\s*[:=]\s*["']?([^\s"'<>]{8,})"#,
+        r#"(?i)["']?(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key)["']?\s*[:=]\s*["']?([^\s"'<>]{8,})"#,
     )
     .unwrap()
 });
@@ -103,7 +103,10 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
         };
     }
 
-    let sample: String = trimmed.chars().take(8000).collect();
+    // Secret checks must cover every retained character, not just a short
+    // sample: a credential after the first 8,000 characters would otherwise be
+    // stored as a normal clip and become eligible for cloud titling.
+    let secret_scan = trimmed;
     let window_clean = clean_window(source.window.unwrap_or(""));
     let app = source.app.map(app_label).unwrap_or_default();
     let context_lower = format!(
@@ -114,13 +117,13 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
     );
 
     // ---- Secrets first: strongest signal wins. ----
-    if PRIVATE_KEY.is_match(&sample) {
+    if PRIVATE_KEY.is_match(secret_scan) {
         return secret("Private Key", "private_key", &context_lower, &app);
     }
-    if JWT_TOKEN.is_match(&sample) {
+    if JWT_TOKEN.is_match(secret_scan) {
         return secret("JWT Token", "jwt", &context_lower, &app);
     }
-    if GEMINI_KEY.is_match(&sample) {
+    if GEMINI_KEY.is_match(secret_scan) {
         let suffix = if mentions_any(&context_lower, &["ai studio", "aistudio", "gemini"]) {
             "Google AI Studio".to_string()
         } else {
@@ -133,7 +136,7 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             secret_type: Some("gemini_api_key".to_string()),
         };
     }
-    if GROQ_KEY.is_match(&sample) {
+    if GROQ_KEY.is_match(secret_scan) {
         let suffix = if context_lower.contains("groq") {
             "Groq Console".to_string()
         } else {
@@ -146,7 +149,7 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             secret_type: Some("groq_api_key".to_string()),
         };
     }
-    if OPENAI_KEY.is_match(&sample) {
+    if OPENAI_KEY.is_match(secret_scan) {
         let suffix = if mentions_any(
             &context_lower,
             &["platform.openai.com", "openai platform", "platform"],
@@ -162,7 +165,7 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             secret_type: Some("openai_api_key".to_string()),
         };
     }
-    if GITHUB_TOKEN.is_match(&sample) {
+    if GITHUB_TOKEN.is_match(secret_scan) {
         let suffix = if context_lower.contains("github") {
             "GitHub".to_string()
         } else {
@@ -175,7 +178,7 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             secret_type: Some("github_token".to_string()),
         };
     }
-    if AWS_KEY.is_match(&sample) {
+    if AWS_KEY.is_match(secret_scan) {
         let suffix = if context_lower.contains("aws") {
             "AWS Console".to_string()
         } else {
@@ -188,22 +191,22 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             secret_type: Some("aws_access_key".to_string()),
         };
     }
-    if STRIPE_KEY.is_match(&sample) {
+    if STRIPE_KEY.is_match(secret_scan) {
         return secret("Stripe Key", "stripe_key", &context_lower, &app);
     }
-    if SLACK_TOKEN.is_match(&sample) {
+    if SLACK_TOKEN.is_match(secret_scan) {
         return secret("Slack Token", "slack_token", &context_lower, &app);
     }
-    if NPM_TOKEN.is_match(&sample) {
+    if NPM_TOKEN.is_match(secret_scan) {
         return secret("npm Token", "npm_token", &context_lower, &app);
     }
-    if GOOGLE_OAUTH.is_match(&sample) {
+    if GOOGLE_OAUTH.is_match(secret_scan) {
         return secret("Google OAuth Token", "google_oauth_token", &context_lower, &app);
     }
-    if BEARER_TOKEN.is_match(&sample) {
+    if BEARER_TOKEN.is_match(secret_scan) {
         return secret("Bearer Token", "bearer_token", &context_lower, &app);
     }
-    if DB_URI.is_match(&sample) {
+    if DB_URI.is_match(secret_scan) {
         return Classification {
             title: with_source("Database Connection URI", &fallback_context(&app, &window_clean)),
             category: "other".to_string(),
@@ -211,7 +214,7 @@ pub fn classify_text(text: &str, source: SourceInfo<'_>) -> Classification {
             secret_type: Some("database_uri".to_string()),
         };
     }
-    if has_literal_password(&sample) {
+    if has_literal_password(secret_scan) {
         return secret("Password", "password", &context_lower, &app);
     }
 
@@ -738,6 +741,24 @@ mod tests {
         let slack = format!("xoxb-{}-{}", "1".repeat(12), "a".repeat(12));
         let result = classify_text(&slack, source("slack.exe", "Slack"));
         assert_eq!(result.secret_type.as_deref(), Some("slack_token"));
+    }
+
+    #[test]
+    fn json_passwords_are_secrets() {
+        let result = classify_text(
+            r#"{"password": "hunter2!2026", "user": "jane"}"#,
+            source("code.exe", "config.json - Visual Studio Code"),
+        );
+        assert!(result.is_secret);
+        assert_eq!(result.secret_type.as_deref(), Some("password"));
+    }
+
+    #[test]
+    fn secret_scan_covers_long_clips() {
+        let text = format!("{}\npassword = hunter2!2026", "x".repeat(9_000));
+        let result = classify_text(&text, source("code.exe", "config - Visual Studio Code"));
+        assert!(result.is_secret);
+        assert_eq!(result.secret_type.as_deref(), Some("password"));
     }
 
     #[test]

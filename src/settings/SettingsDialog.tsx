@@ -105,7 +105,7 @@ export function SettingsDialog() {
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-5"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-5"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) close();
       }}
@@ -115,14 +115,14 @@ export function SettingsDialog() {
         role="dialog"
         aria-modal="true"
         aria-label="ClipCatch settings"
-        className="animate-rise-in flex h-[620px] max-h-[calc(100vh-40px)] w-[900px] max-w-[calc(100vw-40px)] overflow-hidden rounded-2xl border border-line-strong bg-panel"
+        className="animate-rise-in flex h-[620px] max-h-[calc(100vh-40px)] w-[900px] max-w-[calc(100vw-40px)] overflow-hidden rounded-lg border border-line-strong bg-panel"
       >
         <div className="flex w-[208px] shrink-0 flex-col border-r border-line bg-panel-2">
           <div className="flex items-center gap-2.5 px-4 pb-4 pt-4">
             <Logo size={28} />
             <div>
               <p className="text-[13px] font-semibold">Settings</p>
-              <p className="font-mono text-[9px] uppercase tracking-[0.13em] text-subtle">
+              <p className="text-[10.5px] text-subtle">
                 ClipCatch
               </p>
             </div>
@@ -136,10 +136,10 @@ export function SettingsDialog() {
                   key={entry.key}
                   type="button"
                   onClick={() => setTab(entry.key)}
-                  className={`mb-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg border-l-2 px-2.5 text-[12.5px] transition-colors ${
+                  className={`mb-0.5 flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[12px] transition-colors ${
                     active
-                      ? "border-brand bg-brand-soft font-medium text-brand"
-                      : "border-transparent text-muted hover:bg-panel-3 hover:text-fg"
+                      ? "bg-panel-3 font-medium text-fg"
+                      : "text-muted hover:bg-panel-3 hover:text-fg"
                   }`}
                   aria-current={active ? "page" : undefined}
                 >
@@ -186,7 +186,7 @@ export function SettingsDialog() {
           <div className="flex shrink-0 items-center gap-2 border-t border-line px-6 py-2.5 text-[9.5px] text-subtle">
             <Check size={11} className="text-brand" />
             Changes save automatically
-            <span className="ml-auto font-mono">Ctrl+, to reopen</span>
+            <span className="ml-auto">Ctrl+, to reopen</span>
           </div>
         </div>
       </div>
@@ -270,7 +270,7 @@ function GeneralTab() {
   return (
     <>
       <SettingsSection title="Startup">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow
             title="Launch ClipCatch at login"
             description="Start quietly in the tray so clipboard history survives a reboot."
@@ -295,8 +295,9 @@ function GeneralTab() {
       </SettingsSection>
 
       <SettingsSection title="Quick access">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow
+            stack
             title="Overlay shortcut"
             description="Opens the search overlay from anywhere in Windows. Needs Alt, Ctrl or the Windows key."
           >
@@ -306,8 +307,8 @@ function GeneralTab() {
                 onClick={() => setCapturing(true)}
                 className={`flex h-8 min-w-[122px] items-center justify-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
                   capturing
-                    ? "border-brand bg-brand-soft text-brand"
-                    : "border-line-strong bg-panel text-fg hover:border-brand/50"
+                    ? "border-line-strong bg-panel-3 text-fg"
+                    : "border-line bg-panel text-muted hover:border-line-strong hover:text-fg"
                 }`}
               >
                 {capturing ? (
@@ -337,15 +338,16 @@ function GeneralTab() {
       </SettingsSection>
 
       <SettingsSection title="Appearance">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow
+            stack
             title="Theme"
-            description="The quick-access overlay always stays dark."
+            description="Applies to the dashboard and the quick-access overlay."
           >
             <div className="flex rounded-lg border border-line bg-panel p-0.5">
               {[
-                { value: "dark", label: "Dark", icon: Moon },
                 { value: "light", label: "Light", icon: Sun },
+                { value: "dark", label: "Dark", icon: Moon },
                 { value: "system", label: "System", icon: Laptop },
               ].map((entry) => {
                 const Icon = entry.icon;
@@ -357,7 +359,7 @@ function GeneralTab() {
                     onClick={() => void saveSettings({ theme: entry.value }, { silent: true })}
                     className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[10.5px] font-medium transition-colors ${
                       active
-                        ? "bg-brand-soft text-brand"
+                        ? "bg-panel-3 text-fg"
                         : "text-muted hover:bg-panel-2 hover:text-fg"
                     }`}
                     aria-pressed={active}
@@ -373,7 +375,7 @@ function GeneralTab() {
       </SettingsSection>
 
       <SettingsSection title="History">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow
             title="Retention"
             description="Pinned clips are never pruned. Deleting media is permanent."
@@ -398,20 +400,20 @@ function GeneralTab() {
       </SettingsSection>
 
       <SettingsSection title="Storage">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow
+            stack
             title="Storage folder"
             description="Database and media live together. Changing this moves existing clips."
-            alignTop
           >
-            <div className="flex flex-col items-end gap-1.5">
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
               <span
-                className="max-w-[240px] truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-muted"
+                className="min-w-0 flex-1 truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-muted"
                 title={settings.storageRoot}
               >
                 {settings.storageRoot}
               </span>
-              <div className="flex gap-1.5">
+              <div className="flex shrink-0 gap-1.5">
                 <button
                   type="button"
                   onClick={() => void openStorage()}
@@ -436,9 +438,13 @@ function GeneralTab() {
               </div>
             </div>
           </SettingRow>
-          <SettingRow title="Database file" description="SQLite with WAL mode and FTS5 search.">
+          <SettingRow
+            stack
+            title="Database file"
+            description="SQLite with WAL mode and FTS5 search."
+          >
             <span
-              className="max-w-[250px] truncate font-mono text-[9.5px] text-subtle"
+              className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle"
               title={settings.dbPath}
             >
               {settings.dbPath}
@@ -493,10 +499,10 @@ function AiTab() {
 
   return (
     <>
-      <div className="mb-5 flex items-start gap-3 rounded-xl border border-line bg-panel-2 p-3.5">
+      <div className="mb-5 flex items-start gap-3 rounded-lg border border-line bg-panel-2 p-3.5">
         <span
           className={`grid size-9 shrink-0 place-items-center rounded-lg ${
-            settings.hasAiKey ? "bg-brand-soft text-brand" : "bg-amber-soft text-amber"
+            settings.hasAiKey ? "bg-brand-soft text-brand" : "bg-panel-3 text-muted"
           }`}
         >
           {settings.hasAiKey ? <Cloud size={17} strokeWidth={1.9} /> : <CloudOff size={17} strokeWidth={1.9} />}
@@ -512,15 +518,15 @@ function AiTab() {
           </p>
         </div>
         {settings.hasAiKey ? (
-          <span className="flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[9.5px] font-medium text-brand">
-            <span className="size-1.5 rounded-full bg-brand" />
+          <span className="flex items-center gap-1.5 rounded border border-line bg-panel px-2 py-0.5 text-[9.5px] font-medium text-muted">
+            <span className="size-1.5 rounded-full bg-emerald-500" />
             Connected
           </span>
         ) : null}
       </div>
 
       <SettingsSection title="API key">
-        <div className="rounded-xl border border-line bg-panel-2 p-3">
+        <div className="rounded-lg border border-line bg-panel-2 p-3">
           {confirmRemove ? (
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 text-[11.5px] text-muted">
@@ -593,7 +599,7 @@ function AiTab() {
                   type="button"
                   disabled={keyDraft.trim().length < 20 || savingKey}
                   onClick={() => void connect()}
-                  className="flex h-9 items-center gap-1.5 rounded-lg bg-brand-strong px-3 text-[11.5px] font-semibold text-[#04211e] transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="flex h-9 items-center gap-1.5 rounded-lg bg-brand-strong px-3 text-[11.5px] font-semibold text-on-brand transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   {savingKey ? <Loader2 size={12} className="animate-spin" /> : null}
                   {savingKey ? "Verifying…" : "Save & verify"}
@@ -609,7 +615,7 @@ function AiTab() {
       </SettingsSection>
 
       <SettingsSection title="Auto-titling">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow
             title="Gemini smart titles"
             description="After the local rule engine writes a title, Gemini may refine it and add tags. Runs in the background; the UI never waits."
@@ -686,8 +692,8 @@ function AiTab() {
       </SettingsSection>
 
       <SettingsSection title="Secret handling">
-        <div className="flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/[0.04] p-3">
-          <ShieldCheck size={16} className="shrink-0 text-rose-400" />
+        <div className="flex items-center gap-3 rounded-lg border border-danger/20 bg-danger-soft p-3">
+          <ShieldCheck size={16} className="shrink-0 text-danger" />
           <div className="min-w-0 flex-1">
             <p className="text-[11.5px] font-medium">
               {settings.secretCloudPolicy === "metadata_only"
@@ -837,16 +843,16 @@ function PrivacyTab() {
                     { silent: true },
                   )
                 }
-                className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                className={`flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
                   active
-                    ? "border-brand/50 bg-brand-soft"
+                    ? "border-line-strong bg-panel-3"
                     : "border-line bg-panel-2 hover:border-line-strong"
                 }`}
                 aria-pressed={active}
               >
                 <span
                   className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-md ${
-                    active ? "bg-brand/15 text-brand" : "bg-panel-3 text-subtle"
+                    active ? "bg-panel-3 text-fg" : "bg-panel-3 text-subtle"
                   }`}
                 >
                   {option.value === "block" ? (
@@ -859,7 +865,7 @@ function PrivacyTab() {
                   <span className="flex items-center gap-1.5 text-[12px] font-semibold">
                     {option.title}
                     {option.value === "block" ? (
-                      <span className="rounded bg-brand/15 px-1 py-px text-[8.5px] font-semibold uppercase tracking-[0.08em] text-brand">
+                      <span className="rounded bg-panel-3 px-1 py-px text-[9px] font-medium text-muted">
                         Default
                       </span>
                     ) : null}
@@ -870,7 +876,7 @@ function PrivacyTab() {
                 </span>
                 <span
                   className={`mt-1 grid size-4 shrink-0 place-items-center rounded-full border ${
-                    active ? "border-brand bg-brand text-[#04211e]" : "border-line-strong"
+                    active ? "border-brand bg-brand text-on-brand" : "border-line-strong"
                   }`}
                 >
                   {active ? <Check size={10} strokeWidth={3} /> : null}
@@ -882,7 +888,7 @@ function PrivacyTab() {
       </SettingsSection>
 
       <SettingsSection title="Password managers">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow
             title="Respect exclusion flags"
             description="Skip copies flagged by Windows as private or excluded from history and cloud sync."
@@ -940,11 +946,11 @@ function PrivacyTab() {
       </SettingsSection>
 
       <SettingsSection title="Backup & restore">
-        <div className="rounded-xl border border-line bg-panel-2 p-3">
+        <div className="rounded-lg border border-line bg-panel-2 p-3">
           <div className="mb-3">
             <label
               htmlFor="backup-password"
-              className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-subtle"
+              className="mb-1 flex items-center gap-1.5 text-[10.5px] font-medium text-subtle"
             >
               <Lock size={11} />
               Backup password
@@ -1015,7 +1021,7 @@ function PrivacyTab() {
       </SettingsSection>
 
       <SettingsSection title="Danger zone">
-        <div className="rounded-xl border border-danger/25 bg-danger/[0.03] p-3">
+        <div className="rounded-lg border border-danger/25 bg-danger/[0.03] p-3">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-[11.5px] font-medium">Clear unpinned clips</p>
@@ -1057,7 +1063,7 @@ function AboutTab() {
 
   return (
     <>
-      <div className="flex items-start gap-4 rounded-xl border border-line bg-panel-2 p-4">
+      <div className="flex items-start gap-4 rounded-lg border border-line bg-panel-2 p-4">
         <Logo size={44} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -1075,22 +1081,22 @@ function AboutTab() {
       </div>
 
       <SettingsSection title="Environment">
-        <div className="rounded-xl border border-line bg-panel-2 px-3">
-          <SettingRow title="Stack" description="Native Win32 clipboard listener with zero polling.">
+        <div className="rounded-lg border border-line bg-panel-2 px-3">
+          <SettingRow stack title="Stack" description="Native Win32 clipboard listener with zero polling.">
             <span className="font-mono text-[10.5px] text-muted">Tauri v2 · Rust · SQLite FTS5</span>
           </SettingRow>
-          <SettingRow title="Database" description="WAL mode, checkpointed on exit.">
-            <span className="max-w-[260px] truncate font-mono text-[9.5px] text-subtle" title={settings.dbPath}>
+          <SettingRow stack title="Database" description="WAL mode, checkpointed on exit.">
+            <span className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle" title={settings.dbPath}>
               {settings.dbPath}
             </span>
           </SettingRow>
-          <SettingRow title="Config" description="Non-secret settings only.">
-            <span className="max-w-[260px] truncate font-mono text-[9.5px] text-subtle" title={settings.configPath}>
+          <SettingRow stack title="Config" description="Non-secret settings only.">
+            <span className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle" title={settings.configPath}>
               {settings.configPath}
             </span>
           </SettingRow>
-          <SettingRow title="Storage" description="Database and media root.">
-            <span className="max-w-[260px] truncate font-mono text-[9.5px] text-subtle" title={settings.storageRoot}>
+          <SettingRow stack title="Storage" description="Database and media root.">
+            <span className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle" title={settings.storageRoot}>
               {settings.storageRoot}
             </span>
           </SettingRow>
@@ -1098,7 +1104,7 @@ function AboutTab() {
       </SettingsSection>
 
       <SettingsSection title="Keyboard">
-        <div className="rounded-xl border border-line bg-panel-2 px-3 py-2">
+        <div className="rounded-lg border border-line bg-panel-2 px-3 py-2">
           {[
             { label: "Search clips", keys: ["Ctrl", "K"] },
             { label: "Open Quick Access", keys: parseShortcutParts(settings.overlayShortcut) },
@@ -1125,8 +1131,8 @@ function AboutTab() {
       </SettingsSection>
 
       <SettingsSection title="Privacy">
-        <div className="flex items-start gap-2.5 rounded-xl border border-brand/25 bg-brand-soft p-3">
-          <ShieldCheck size={15} className="mt-px shrink-0 text-brand" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-line bg-panel-2 p-3">
+          <ShieldCheck size={15} className="mt-px shrink-0 text-muted" />
           <p className="text-[10.5px] leading-[1.6] text-muted">
             ClipCatch stores everything on this machine. The only network requests are Gemini
             title calls when you enable AI and add a key. The Secret Firewall strips credentials

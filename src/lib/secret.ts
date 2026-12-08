@@ -22,21 +22,26 @@ export function maskSecret(value: string | null | undefined, secretType?: string
 
   if (trimmed.includes("\n") || trimmed.includes("PRIVATE KEY")) {
     const firstLine = trimmed.split(/\r?\n/)[0] ?? "";
-    const header = firstLine.includes("PRIVATE KEY")
-      ? firstLine
-      : (PREFIXES[secretType ?? ""] ?? firstLine.slice(0, 8));
-    return `${header} … ••••••••••••••••`;
+    const isPemHeader = /^-----BEGIN [A-Z ]*PRIVATE KEY-----$/.test(firstLine.trim());
+    const noPrefix = secretType === "password" || secretType === "bearer_token";
+    // Only a short, well-formed PEM marker may be shown. An escaped single-line
+    // private key must not leak through as its own "header".
+    const header = isPemHeader
+      ? firstLine.trim()
+      : noPrefix
+        ? ""
+        : (PREFIXES[secretType ?? ""] ?? "");
+    return `${header} … ••••••••••••••••`.trimStart();
   }
 
   // Never reveal the first characters of a password or bearer token. Provider
   // keys have a recognisable public prefix; passwords do not.
   const safeType = secretType ?? "";
+  const knownPrefix = PREFIXES[safeType] ?? "";
   const prefix =
-    safeType === "password" || safeType === "bearer_token"
-      ? ""
-      : (PREFIXES[safeType] ?? trimmed.slice(0, 4));
+    safeType === "password" || safeType === "bearer_token" ? "" : knownPrefix;
   const tail =
-    safeType === "password" || safeType === "bearer_token"
+    safeType === "password" || safeType === "bearer_token" || !knownPrefix
       ? ""
       : trimmed.length > prefix.length + 8
         ? trimmed.slice(-4)

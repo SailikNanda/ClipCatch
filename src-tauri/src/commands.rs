@@ -269,61 +269,71 @@ pub fn save_settings(
     let previous_shortcut = cfg.overlay_shortcut.clone();
     let previous_ai_enabled = cfg.ai_enabled;
     let previous_retention = cfg.retention_days;
+    let previous_autostart = cfg.autostart;
 
-    if let Some(root) = patch
-        .storage_root
+    let SettingsPatch {
+        storage_root,
+        autostart,
+        start_minimized,
+        overlay_shortcut,
+        ai_enabled,
+        ai_model,
+        ai_fallback_model,
+        secret_cloud_policy,
+        respect_password_managers,
+        excluded_apps,
+        retention_days,
+        theme,
+    } = patch;
+
+    let next_shortcut = overlay_shortcut
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_string);
+    if next_shortcut.as_deref() == Some("") {
+        return Err("The quick-access shortcut cannot be empty.".to_string());
+    }
+    if let Some(policy) = secret_cloud_policy.as_deref() {
+        if policy != "block" && policy != "metadata_only" {
+            return Err("Unknown secret cloud policy.".to_string());
+        }
+    }
+    if let Some(theme) = theme.as_deref() {
+        if !matches!(theme, "dark" | "light" | "system") {
+            return Err("Unknown theme.".to_string());
+        }
+    }
+    let next_storage_root = storage_root
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-    {
-        apply_storage_root(state.inner(), root)?;
-        cfg.storage_root = root.to_string();
-    }
+        .map(str::to_string);
 
-    if let Some(autostart) = patch.autostart {
-        cfg.autostart = autostart;
-        apply_autostart(&app, autostart);
-    }
-    if let Some(start_minimized) = patch.start_minimized {
+    // Pure settings first: nothing below this point can fail before the
+    // fallible side effects, so a validation error cannot leave storage moved.
+    if let Some(start_minimized) = start_minimized {
         cfg.start_minimized = start_minimized;
     }
-    if let Some(shortcut) = patch.overlay_shortcut.as_deref() {
-        let shortcut = shortcut.trim();
-        if shortcut.is_empty() {
-            return Err("The quick-access shortcut cannot be empty.".to_string());
-        }
-        if shortcut != previous_shortcut {
-            if let Err(err) = crate::shortcut::register(&app, shortcut) {
-                let _ = crate::shortcut::register(&app, &previous_shortcut);
-                return Err(err);
-            }
-            cfg.overlay_shortcut = shortcut.to_string();
-        }
-    }
-    if let Some(enabled) = patch.ai_enabled {
+    if let Some(enabled) = ai_enabled {
         cfg.ai_enabled = enabled;
     }
-    if let Some(model) = patch.ai_model.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+    if let Some(model) = ai_model.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
         cfg.ai_model = model.to_string();
     }
-    if let Some(model) = patch
-        .ai_fallback_model
+    if let Some(model) = ai_fallback_model
         .as_deref()
         .map(str::trim)
         .filter(|m| !m.is_empty())
     {
         cfg.ai_fallback_model = model.to_string();
     }
-    if let Some(policy) = patch.secret_cloud_policy.as_deref() {
-        if policy != "block" && policy != "metadata_only" {
-            return Err("Unknown secret cloud policy.".to_string());
-        }
+    if let Some(policy) = secret_cloud_policy.as_deref() {
         cfg.secret_cloud_policy = policy.to_string();
     }
-    if let Some(respect) = patch.respect_password_managers {
+    if let Some(respect) = respect_password_managers {
         cfg.respect_password_managers = respect;
     }
-    if let Some(apps) = patch.excluded_apps {
+    if let Some(apps) = excluded_apps {
         cfg.excluded_apps = apps
             .into_iter()
             .map(|value| value.trim().to_string())
@@ -331,21 +341,56 @@ pub fn save_settings(
             .take(64)
             .collect();
     }
-    if let Some(retention) = patch.retention_days {
+    if let Some(retention) = retention_days {
         cfg.retention_days = if retention > 0 {
             Some(retention.min(3650))
         } else {
             None
         };
     }
-    if let Some(theme) = patch.theme.as_deref() {
-        if !matches!(theme, "dark" | "light" | "system") {
-            return Err("Unknown theme.".to_string());
-        }
+    if let Some(theme) = theme.as_deref() {
         cfg.theme = theme.to_string();
     }
 
-    config::save_config(&cfg)?;
+    // Register the shortcut before moving storage. A rejected shortcut then
+    // leaves the existing storage root untouched.
+    let shortcut_changed = next_shortcut
+        .as_deref()
+        .is_some_and(|shortcut| shortcut != previous_shortcut);
+    if let Some(shortcut) = next_shortcut.as_deref() {
+        if shortcut_changed {
+            if let Err(err) = crate::shortcut::register(&app, shortcut) {
+                let _ = crate::shortcut::register(&app, &previous_shortcut);
+                return Err(err);
+            }
+            cfg.overlay_shortcut = shortcut.to_string();
+        }
+    }
+
+    if let Some(root) = next_storage_root.as_deref() {
+        if let Err(err) = apply_storage_root(state.inner(), root) {
+            if shortcut_changed {
+                let _ = crate::shortcut::register(&app, &previous_shortcut);
+            }
+            return Err(err);
+        }
+        cfg.storage_root = root.to_string();
+    }
+
+    if let Some(autostart) = autostart {
+        cfg.autostart = autostart;
+        apply_autostart(&app, autostart);
+    }
+
+    if let Err(err) = config::save_config(&cfg) {
+        if shortcut_changed {
+            let _ = crate::shortcut::register(&app, &previous_shortcut);
+        }
+        if cfg.autostart != previous_autostart {
+            apply_autostart(&app, previous_autostart);
+        }
+        return Err(err);
+    }
     {
         let mut guard = state
             .config
@@ -760,7 +805,7 @@ pub async fn import_backup(
     .await
     .map_err(|e| format!("The restore task failed: {e}"))??;
     if stats.clips > 0 {
-        let _ = app.emit("clips-cleared", serde_json::json!({ "count": stats.clips }));
+        let _ = app.emit("clips-imported", serde_json::json!({ "count": stats.clips }));
     }
     Ok(stats)
 }

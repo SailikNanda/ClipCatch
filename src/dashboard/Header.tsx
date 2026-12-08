@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Search, Settings, Sparkles, X } from "lucide-react";
+import { Pause, Play, Search, Settings, X } from "lucide-react";
 import * as api from "../lib/api";
 import { parseShortcutParts } from "../lib/format";
 import { useAppStore } from "../lib/store";
@@ -61,23 +61,21 @@ export function Header() {
   return (
     <header
       data-drag-region
-      className="flex h-[60px] shrink-0 items-center gap-4 border-b border-line bg-panel px-4"
+      className="flex h-[56px] shrink-0 items-center gap-4 border-b border-line bg-panel px-4"
     >
       <div className="flex items-center gap-2.5">
-        <Logo size={30} />
+        <Logo size={26} />
         <div className="flex items-baseline gap-2">
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">ClipCatch</span>
-          <span className="rounded border border-line px-1.5 py-px font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-subtle">
-            Local
-          </span>
+          <span className="text-[14.5px] font-semibold tracking-[-0.01em]">ClipCatch</span>
+          <span className="text-[10.5px] text-subtle">Local</span>
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[560px]" data-no-drag>
-        <label className="group relative flex h-9 items-center rounded-lg border border-line bg-panel-2 transition-colors focus-within:border-brand/60 focus-within:bg-panel">
+      <div className="mx-auto w-full max-w-[520px]" data-no-drag>
+        <label className="group relative flex h-8 items-center rounded-md border border-line bg-panel-2 transition-colors focus-within:border-line-strong focus-within:bg-panel">
           <Search
-            size={15}
-            className="pointer-events-none absolute left-3 text-subtle"
+            size={14}
+            className="pointer-events-none absolute left-2.5 text-subtle"
             strokeWidth={2}
           />
           <input
@@ -92,11 +90,11 @@ export function Header() {
                 inputRef.current?.blur();
               }
             }}
-            placeholder="Search titles, content, apps or tags…"
+            placeholder="Search clips"
             spellCheck={false}
             autoComplete="off"
             aria-label="Search clips"
-            className="h-full w-full bg-transparent pl-9 pr-20 text-[13px] outline-none placeholder:text-subtle"
+            className="h-full w-full bg-transparent pl-8 pr-24 text-[12.5px] outline-none placeholder:text-subtle"
           />
           {value ? (
             <button
@@ -106,13 +104,13 @@ export function Header() {
                 setQuery("");
                 inputRef.current?.focus();
               }}
-              className="absolute right-11 grid size-6 place-items-center rounded-md text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
+              className="absolute right-14 grid size-5 place-items-center rounded text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
               aria-label="Clear search"
             >
-              <X size={13} />
+              <X size={12} />
             </button>
           ) : null}
-          <span className="pointer-events-none absolute right-2.5 flex items-center gap-1">
+          <span className="pointer-events-none absolute right-2 flex items-center gap-1">
             <kbd className="kbd">Ctrl</kbd>
             <kbd className="kbd">K</kbd>
           </span>
@@ -123,36 +121,35 @@ export function Header() {
         <button
           type="button"
           onClick={togglePause}
-          className={`flex h-8 items-center gap-2 rounded-lg border px-2.5 text-[12px] font-medium transition-colors duration-150 ${
+          className={`flex h-8 items-center gap-2 rounded-md border px-2.5 text-[11.5px] font-medium transition-colors duration-150 ${
             paused
               ? "border-amber/40 bg-amber-soft text-amber"
-              : "border-line bg-panel-2 text-muted hover:border-line-strong hover:text-fg"
+              : "border-line bg-panel text-muted hover:border-line-strong hover:text-fg"
           }`}
           aria-pressed={paused}
           title={paused ? "Resume clipboard capture" : "Pause clipboard capture"}
         >
           {paused ? (
-            <Play size={13} strokeWidth={2.2} />
+            <Play size={12} strokeWidth={2.2} />
           ) : (
-            <Pause size={13} strokeWidth={2.2} />
+            <Pause size={12} strokeWidth={2.2} />
           )}
           <span className={paused ? "" : "hidden xl:inline"}>
             {paused ? "Paused" : "Capturing"}
           </span>
           {!paused ? (
-            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
           ) : null}
         </button>
 
         <button
           type="button"
           onClick={quickAccess}
-          className="flex h-8 items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+          className="flex h-8 items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-[11.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
           title="Open Quick Access overlay"
         >
-          <Sparkles size={13} strokeWidth={2} className="text-brand" />
           <span className="hidden lg:inline">Quick Access</span>
-          <span className="hidden items-center gap-1 lg:flex">
+          <span className="flex items-center gap-1">
             {parseShortcutParts(settings?.overlayShortcut ?? "Alt+V").map((part) => (
               <kbd key={part} className="kbd">
                 {part}
@@ -164,11 +161,11 @@ export function Header() {
         <button
           type="button"
           onClick={() => openSettings()}
-          className="grid size-8 place-items-center rounded-lg border border-line bg-panel-2 text-muted transition-colors hover:border-line-strong hover:text-fg"
+          className="grid size-8 place-items-center rounded-md border border-line bg-panel text-muted transition-colors hover:border-line-strong hover:text-fg"
           aria-label="Settings"
           title="Settings (Ctrl+,)"
         >
-          <Settings size={15} strokeWidth={1.9} />
+          <Settings size={14} strokeWidth={1.9} />
         </button>
       </div>
     </header>

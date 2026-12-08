@@ -14,19 +14,11 @@ const ITEM_COLUMNS: &str = "c.id, c.content_type, c.title, c.title_source, c.cat
 
 pub fn fts_query(raw: &str) -> Option<String> {
     let tokens: Vec<String> = raw
-        .split_whitespace()
-        .filter_map(|part| {
-            let token: String = part
-                .chars()
-                .filter(|c| c.is_alphanumeric())
-                .collect::<String>()
-                .to_lowercase();
-            if token.is_empty() {
-                None
-            } else {
-                Some(format!("{}*", token))
-            }
-        })
+        // `unicode61` indexes punctuation as a token separator, so split the
+        // query the same way instead of gluing `my_var` into `myvar`.
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|piece| !piece.is_empty())
+        .map(|piece| format!("{}*", piece.to_lowercase()))
         .take(8)
         .collect();
     if tokens.is_empty() {
@@ -693,6 +685,35 @@ mod tests {
         };
         let rows = list_clips(&conn, None, &q).unwrap();
         assert_eq!(rows.len(), 1);
+    }
+
+    #[test]
+    fn search_splits_punctuation_like_the_tokenizer() {
+        let conn = open_in_memory().unwrap();
+        insert_or_touch(
+            &conn,
+            &new_clip("p", "Project notes", "Visit example.com and inspect my_var today"),
+            false,
+            1,
+        )
+        .unwrap();
+        let q = ListQuery {
+            query: Some("example.com"),
+            collection: None,
+            source_app: None,
+            tag: None,
+            pinned_only: false,
+            limit: 20,
+            offset: 0,
+            today_start: 0,
+        };
+        assert_eq!(list_clips(&conn, None, &q).unwrap().len(), 1);
+
+        let q = ListQuery {
+            query: Some("my_var"),
+            ..q
+        };
+        assert_eq!(list_clips(&conn, None, &q).unwrap().len(), 1);
     }
 
     #[test]

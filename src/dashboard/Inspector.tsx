@@ -112,23 +112,22 @@ export function Inspector() {
 
   if (!active) {
     return (
-      <aside className="flex w-[348px] shrink-0 flex-col items-center justify-center bg-panel px-8 text-center">
+      <aside className="hidden w-[348px] shrink-0 flex-col items-center justify-center bg-panel px-8 text-center min-[1100px]:flex">
         {detailLoading ? (
           <Loader2 size={22} className="animate-spin text-subtle" />
         ) : (
           <>
-            <div className="relative mb-4 grid size-14 place-items-center rounded-2xl border border-line bg-panel-2">
-              <FileText size={24} strokeWidth={1.5} className="text-subtle" />
-              <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-brand-strong ring-4 ring-panel" />
+            <div className="mb-4 grid size-12 place-items-center rounded-lg border border-line bg-panel-2">
+              <FileText size={22} strokeWidth={1.5} className="text-subtle" />
             </div>
-            <h2 className="text-[14px] font-semibold">Nothing selected</h2>
+            <h2 className="text-[13.5px] font-semibold">Nothing selected</h2>
             <p className="mt-1.5 max-w-[230px] text-[12px] leading-relaxed text-muted">
               Pick a clip from the timeline to inspect its full content, source and tags.
             </p>
             <button
               type="button"
               onClick={clearFilters}
-              className="mt-4 rounded-lg border border-line px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+              className="mt-4 rounded-md border border-line px-3 py-1.5 text-[11.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
             >
               Show all clips
             </button>
@@ -139,14 +138,14 @@ export function Inspector() {
   }
 
   return (
-    <aside className="flex w-[348px] shrink-0 flex-col bg-panel">
+    <aside className="hidden w-[348px] shrink-0 flex-col bg-panel min-[1100px]:flex">
       <div className="flex items-center gap-2 px-4 pt-4">
         <ClipIcon clip={active} size={30} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[10px] font-semibold uppercase tracking-[0.13em] text-subtle">
+          <p className="truncate text-[10.5px] font-medium text-subtle">
             {active.isSecret ? secretTypeLabel(active.secretType) : categoryLabel(active.category)}
           </p>
-          <p className="text-[10.5px] capitalize text-muted">
+          <p className="text-[10.5px] text-muted">
             {active.contentType === "html" ? "Rich text" : active.contentType}
             {active.charCount > 0 ? ` · ${active.charCount.toLocaleString()} chars` : ""}
           </p>
@@ -154,9 +153,9 @@ export function Inspector() {
         <button
           type="button"
           onClick={() => void togglePin(active.id)}
-          className={`grid size-8 place-items-center rounded-lg border transition-colors ${
+          className={`grid size-8 place-items-center rounded-md border transition-colors ${
             active.isPinned
-              ? "border-accent/40 bg-accent-soft text-accent"
+              ? "border-line-strong bg-panel-3 text-fg"
               : "border-line bg-panel-2 text-muted hover:border-line-strong hover:text-fg"
           }`}
           aria-label={active.isPinned ? "Unpin clip" : "Pin clip"}
@@ -191,7 +190,7 @@ export function Inspector() {
               type="button"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => void commitTitle()}
-              className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-brand-strong text-[#04211e]"
+              className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-brand-strong text-on-brand"
               aria-label="Save title"
             >
               <Check size={14} strokeWidth={2.4} />
@@ -225,7 +224,7 @@ export function Inspector() {
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-subtle">
           <span className="inline-flex items-center gap-1">
             {active.titleSource === "ai" ? (
-              <Sparkles size={10} className="text-brand" />
+              <Sparkles size={10} className="text-subtle" />
             ) : null}
             {titleSourceLabel(active.titleSource)} title
           </span>
@@ -234,7 +233,7 @@ export function Inspector() {
           {active.isSecret ? (
             <>
               <span className="text-line-strong">·</span>
-              <span className="inline-flex items-center gap-1 text-rose-400">
+              <span className="inline-flex items-center gap-1 text-danger">
                 <ShieldAlert size={10} />
                 Masked
               </span>
@@ -254,7 +253,7 @@ export function Inspector() {
         />
 
         <section className="mt-5">
-          <h3 className="text-[10px] font-semibold uppercase tracking-[0.13em] text-subtle">
+          <h3 className="text-[11.5px] font-semibold text-muted">
             Details
           </h3>
           <dl className="mt-2 space-y-2 text-[11.5px] leading-[1.5]">
@@ -270,7 +269,7 @@ export function Inspector() {
               <span title={exactTimestamp(active.createdAt)}>
                 {relativeTime(active.createdAt)}
               </span>
-              <span className="mt-0.5 block font-mono text-[10px] text-subtle">
+              <span className="mt-0.5 block font-mono text-[9.5px] text-subtle">
                 {exactTimestamp(active.createdAt)}
               </span>
             </MetaRow>
@@ -304,16 +303,16 @@ export function Inspector() {
 
         <section className="mt-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.13em] text-subtle">
+            <h3 className="text-[11.5px] font-semibold text-muted">
               Tags
             </h3>
-            <span className="font-mono text-[9.5px] text-subtle">{active.tags.length}/12</span>
+            <span className="text-[10px] tabular-nums text-subtle">{active.tags.length}/12</span>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {active.tags.map((tag) => (
               <span
                 key={tag}
-                className="inline-flex h-[22px] items-center gap-1 rounded-full border border-line bg-panel-2 pl-2 pr-1 text-[10.5px] text-muted"
+                className="inline-flex h-[22px] items-center gap-1 rounded border border-line bg-panel-2 pl-2 pr-1 text-[10.5px] text-muted"
               >
                 {tag}
                 <button
@@ -332,7 +331,7 @@ export function Inspector() {
               </span>
             ))}
             {active.tags.length < 12 ? (
-              <span className="inline-flex h-[22px] items-center gap-1 rounded-full border border-dashed border-line px-1.5 text-subtle focus-within:border-brand/60">
+              <span className="inline-flex h-[22px] items-center gap-1 rounded border border-dashed border-line px-1.5 text-subtle focus-within:border-brand/60">
                 <Plus size={10} />
                 <input
                   value={tagDraft}
@@ -354,8 +353,8 @@ export function Inspector() {
         </section>
 
         {active.isSecret && active.secretType ? (
-          <div className="mt-5 flex items-start gap-2 rounded-lg border border-rose-500/20 bg-rose-500/5 px-2.5 py-2 text-[10.5px] leading-[1.5] text-muted">
-            <ShieldCheck size={13} className="mt-px shrink-0 text-rose-400" />
+          <div className="mt-5 flex items-start gap-2 rounded-md border border-line bg-panel-2 px-2.5 py-2 text-[10.5px] leading-[1.5] text-muted">
+            <ShieldCheck size={13} className="mt-px shrink-0 text-danger" />
             <span>
               Detected as <span className="text-fg">{secretTypeLabel(active.secretType)}</span>.
               {active.contentType === "text" ? " Cloud AI is blocked by default." : ""}
@@ -393,7 +392,7 @@ export function Inspector() {
             <button
               type="button"
               onClick={() => void copy(active.id)}
-              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-strong text-[12.5px] font-semibold text-[#04211e] transition-opacity hover:opacity-90"
+              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-brand-strong text-[12px] font-medium text-on-brand transition-opacity hover:opacity-90"
             >
               <Copy size={14} strokeWidth={2.2} />
               Copy
@@ -402,7 +401,7 @@ export function Inspector() {
             <button
               type="button"
               onClick={() => void paste(active.id)}
-              className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+              className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-panel-2 px-2.5 text-[11.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
               title="Paste into the previous app"
             >
               Paste
@@ -410,7 +409,7 @@ export function Inspector() {
             <button
               type="button"
               onClick={() => void regenerate(active.id)}
-              className="grid size-9 place-items-center rounded-lg border border-line bg-panel-2 text-brand transition-colors hover:border-brand/40 hover:bg-brand-soft"
+              className="grid size-9 place-items-center rounded-md border border-line bg-panel-2 text-muted transition-colors hover:border-line-strong hover:text-fg"
               aria-label="Generate an AI title"
               title="Generate an AI title"
             >
@@ -419,7 +418,7 @@ export function Inspector() {
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="grid size-9 place-items-center rounded-lg border border-line bg-panel-2 text-subtle transition-colors hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
+              className="grid size-9 place-items-center rounded-md border border-line bg-panel-2 text-subtle transition-colors hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
               aria-label="Delete clip"
               title="Delete clip"
             >
@@ -467,10 +466,10 @@ function ContentPreview({
     const secret = detail.textContent ?? "";
     return (
       <section>
-        <div className="rounded-lg border border-rose-500/25 bg-rose-500/[0.04]">
-          <div className="flex items-center gap-2 border-b border-rose-500/15 px-3 py-2">
-            <ShieldCheck size={13} className="text-rose-400" />
-            <span className="flex-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-rose-400">
+        <div className="rounded-md border border-line bg-panel-2">
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+            <ShieldCheck size={13} className="text-danger" />
+            <span className="flex-1 text-[11px] font-semibold text-danger">
               Secret Firewall
             </span>
             <button
@@ -485,7 +484,7 @@ function ContentPreview({
           <pre className="scrollarea max-h-[180px] overflow-auto whitespace-pre-wrap break-all px-3 py-3 font-mono text-[11px] leading-[1.55] text-fg">
             {revealed ? secret || "—" : maskSecret(secret, detail.secretType)}
           </pre>
-          <div className="flex items-center justify-between border-t border-rose-500/15 px-3 py-1.5">
+          <div className="flex items-center justify-between border-t border-line px-3 py-1.5">
             <span className="text-[9.5px] text-subtle">
               Masked in UI · never sent to cloud AI
             </span>
@@ -538,7 +537,7 @@ function ContentPreview({
               key={`${file}-${index}`}
               className="flex items-center gap-2 border-b border-line bg-panel-2 px-2.5 py-2 last:border-b-0"
             >
-              <FileText size={13} className="shrink-0 text-amber-500" />
+              <FileText size={13} className="shrink-0 text-muted" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11.5px] font-medium">{basename(file)}</p>
                 <p className="truncate font-mono text-[9px] text-subtle" title={file}>
@@ -560,15 +559,15 @@ function ContentPreview({
   return (
     <section>
       <div className="flex items-center gap-2 pb-1.5">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.13em] text-subtle">
+        <span className="text-[11px] font-semibold text-muted">
           Content
         </span>
         {highlighted ? (
-          <span className="rounded bg-panel-3 px-1.5 py-px font-mono text-[8.5px] uppercase text-subtle">
+          <span className="rounded bg-panel-3 px-1.5 py-px text-[9.5px] text-subtle">
             {highlighted.language}
           </span>
         ) : null}
-        <span className="ml-auto font-mono text-[9px] text-subtle">
+        <span className="ml-auto text-[10px] text-subtle">
           {clipped.text.split("\n").length} lines
         </span>
         {detail.htmlContent ? (

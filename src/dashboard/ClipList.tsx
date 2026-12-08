@@ -110,25 +110,24 @@ export function ClipList() {
           {[0, 1, 2, 3, 4].map((index) => (
             <div
               key={index}
-              className="h-[90px] animate-pulse rounded-xl border border-line bg-panel"
+              className="h-[90px] animate-pulse rounded-lg border border-line bg-panel"
               style={{ animationDelay: `${index * 60}ms` }}
             />
           ))}
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center px-8 pb-16 text-center">
-          <div className="relative mb-4 grid size-14 place-items-center rounded-2xl border border-line bg-panel">
+          <div className="relative mb-4 grid size-12 place-items-center rounded-lg border border-line bg-panel">
             {activeFilter ? (
-              <SearchX size={24} className="text-subtle" strokeWidth={1.6} />
+              <SearchX size={22} className="text-subtle" strokeWidth={1.6} />
             ) : settings?.capturePaused ? (
-              <ShieldAlert size={24} className="text-amber" strokeWidth={1.6} />
+              <ShieldAlert size={22} className="text-amber" strokeWidth={1.6} />
             ) : (
-              <Inbox size={24} className="text-subtle" strokeWidth={1.6} />
+              <Inbox size={22} className="text-subtle" strokeWidth={1.6} />
             )}
-            <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-brand-strong ring-4 ring-panel-2" />
           </div>
-          <h2 className="text-[15px] font-semibold">{emptyTitle}</h2>
-          <p className="mt-1.5 max-w-[300px] text-[12.5px] leading-relaxed text-muted">
+          <h2 className="text-[14.5px] font-semibold">{emptyTitle}</h2>
+          <p className="mt-1.5 max-w-[300px] text-[12px] leading-relaxed text-muted">
             {emptyBody}
           </p>
           <div className="mt-4 flex items-center gap-2">
@@ -136,7 +135,7 @@ export function ClipList() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="rounded-lg bg-brand-strong px-3 py-1.5 text-[12px] font-semibold text-[#04211e] transition-opacity hover:opacity-90"
+                className="rounded-md bg-brand-strong px-3 py-1.5 text-[11.5px] font-medium text-on-brand transition-opacity hover:opacity-90"
               >
                 Clear filters
               </button>
@@ -144,7 +143,7 @@ export function ClipList() {
               <button
                 type="button"
                 onClick={() => useAppStore.getState().togglePause()}
-                className="rounded-lg bg-brand-strong px-3 py-1.5 text-[12px] font-semibold text-[#04211e] transition-opacity hover:opacity-90"
+                className="rounded-md bg-brand-strong px-3 py-1.5 text-[11.5px] font-medium text-on-brand transition-opacity hover:opacity-90"
               >
                 Resume capture
               </button>
@@ -152,7 +151,7 @@ export function ClipList() {
               <button
                 type="button"
                 onClick={() => openSettings("privacy")}
-                className="rounded-lg border border-line px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+                className="rounded-md border border-line px-3 py-1.5 text-[11.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
               >
                 Review privacy settings
               </button>
@@ -209,10 +208,10 @@ export function ClipList() {
                 >
                   {row.kind === "header" ? (
                     <div className="flex h-[34px] items-end gap-2 pb-1.5 pl-0.5">
-                      <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-subtle">
+                      <span className="text-[11px] font-medium text-subtle">
                         {row.label}
                       </span>
-                      <span className="font-mono text-[10px] tabular-nums text-subtle/70">
+                      <span className="text-[10px] tabular-nums text-subtle/80">
                         {row.count}
                       </span>
                     </div>
@@ -270,8 +269,8 @@ function ListHeader({
     <div className="flex h-[48px] shrink-0 items-center gap-3 px-3">
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <h1 className="truncate text-[13.5px] font-semibold tracking-[-0.01em]">{title}</h1>
-          <span className="shrink-0 font-mono text-[10px] text-subtle">{subtitle}</span>
+          <h1 className="truncate text-[14px] font-semibold tracking-[-0.01em]">{title}</h1>
+          <span className="shrink-0 text-[11px] text-subtle">{subtitle}</span>
         </div>
       </div>
       {activeFilter ? (
@@ -283,7 +282,7 @@ function ListHeader({
           Clear
         </button>
       ) : null}
-      <span className="flex items-center gap-1.5 rounded-md border border-line bg-panel px-2 py-1 text-[10px] font-medium text-subtle">
+      <span className="hidden items-center gap-1.5 rounded-md border border-line bg-panel px-2 py-1 text-[10.5px] font-medium text-subtle sm:flex">
         <ArrowDownWideNarrow size={11} strokeWidth={2} />
         Newest first
       </span>
@@ -315,14 +314,14 @@ function ClipCard({
         event.preventDefault();
         onCopy();
       }}
-      className={`group relative mb-1.5 flex cursor-default gap-3 rounded-xl border px-3 py-2.5 transition-colors duration-100 ${
+      className={`group relative mb-1.5 flex cursor-default gap-3 rounded-lg border px-3 py-2.5 transition-colors duration-100 ${
         selected
-          ? "border-brand/50 bg-brand-soft"
-          : "border-line bg-panel hover:border-line-strong hover:bg-panel"
+          ? "border-line-strong bg-panel shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+          : "border-line bg-panel hover:border-line-strong"
       }`}
     >
       {selected ? (
-        <span className="absolute bottom-2.5 left-0 top-2.5 w-[2.5px] rounded-r-full bg-brand" />
+        <span className="absolute bottom-2.5 left-0 top-2.5 w-[2px] rounded-r-full bg-brand-strong" />
       ) : null}
 
       {clip.contentType === "image" && clip.thumbDataUrl ? (
@@ -342,17 +341,17 @@ function ClipCard({
             {clip.title}
           </p>
           {clip.titleSource === "ai" ? (
-            <span className="shrink-0 rounded bg-brand-soft px-1 py-px font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-brand">
+            <span className="shrink-0 rounded bg-panel-3 px-1 py-px text-[9px] font-medium text-muted">
               AI
             </span>
           ) : clip.titleSource === "user" ? (
-            <span className="shrink-0 rounded bg-panel-3 px-1 py-px font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-subtle">
+            <span className="shrink-0 rounded bg-panel-3 px-1 py-px text-[9px] font-medium text-subtle">
               Edited
             </span>
           ) : null}
           {clip.isSecret ? (
             <span
-              className="flex shrink-0 items-center gap-1 rounded bg-rose-500/10 px-1.5 py-px text-[9.5px] font-medium text-rose-400"
+              className="flex shrink-0 items-center gap-1 rounded bg-danger-soft px-1.5 py-px text-[9.5px] font-medium text-danger"
               title="Secret content is masked"
             >
               <ShieldAlert size={10} />
@@ -374,7 +373,7 @@ function ClipCard({
           {clip.tags.length > 0 ? (
             <>
               <span className="text-line-strong">·</span>
-              <span className="min-w-0 truncate font-mono text-[9.5px]">
+              <span className="min-w-0 truncate text-[10px]">
                 {clip.tags
                   .slice(0, 2)
                   .map((entry) => `#${entry}`)
@@ -383,7 +382,7 @@ function ClipCard({
             </>
           ) : null}
           {clip.copyCount > 1 ? (
-            <span className="ml-auto flex shrink-0 items-center gap-0.5 font-mono text-[9.5px] text-subtle/80">
+            <span className="ml-auto flex shrink-0 items-center gap-0.5 text-[10px] text-subtle">
               <Copy size={9} />
               {clip.copyCount}
             </span>
@@ -402,9 +401,9 @@ function ClipCard({
             event.stopPropagation();
             onPin();
           }}
-          className={`grid size-6 place-items-center rounded-md transition-colors ${
+          className={`grid size-6 place-items-center rounded transition-colors ${
             clip.isPinned
-              ? "text-accent hover:bg-accent-soft"
+              ? "text-fg hover:bg-panel-3"
               : "text-subtle hover:bg-panel-3 hover:text-fg"
           }`}
           aria-label={clip.isPinned ? "Unpin clip" : "Pin clip"}
@@ -418,7 +417,7 @@ function ClipCard({
             event.stopPropagation();
             onCopy();
           }}
-          className="grid size-6 place-items-center rounded-md text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
+          className="grid size-6 place-items-center rounded text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
           aria-label="Copy clip"
           title="Copy (Enter)"
         >

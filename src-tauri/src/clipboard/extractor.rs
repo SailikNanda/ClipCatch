@@ -2,6 +2,7 @@
 
 use crate::classifier::{clean_source_url, html_to_text};
 use crate::clipboard::exclusions;
+use crate::context::win32_window;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::HGLOBAL;
 
@@ -26,6 +27,10 @@ pub struct RawCapture {
     pub files: Option<Vec<String>>,
     pub source_url: Option<String>,
     pub image: Option<ClipboardImage>,
+    /// Executable that owns the clipboard snapshot, resolved while the
+    /// clipboard is open. Used for process exclusions; the foreground app can
+    /// already have changed by the time the listener finishes its settle delay.
+    pub owner_app: Option<String>,
     /// True when the plain text was synthesized from HTML because the source
     /// application did not provide CF_UNICODETEXT.
     pub from_html: bool,
@@ -52,6 +57,12 @@ pub fn read_clipboard(respect_password_managers: bool) -> Result<Option<RawCaptu
         return Err("The clipboard is locked by another app.".to_string());
     }
 
+    // The clipboard sequence identifies the snapshot that is open right now.
+    // Image decoding reopens the clipboard through arboard, so compare the
+    // sequence afterwards and discard the image if another copy landed.
+    let sequence = unsafe {
+        windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber()
+    };
     let result = read_open_clipboard(respect_password_managers);
 
     unsafe {
@@ -73,6 +84,15 @@ pub fn read_clipboard(respect_password_managers: bool) -> Result<Option<RawCaptu
             .unwrap_or(false);
         if !has_text && !has_files {
             if let Some(image) = read_image() {
+                let unchanged = unsafe {
+                    windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber()
+                } == sequence;
+                if !unchanged {
+                    // The exclusion decision and the image we just read belong
+                    // to different clipboard snapshots. Drop it; the update for
+                    // the new snapshot will arrive through the listener.
+                    return Ok(None);
+                }
                 capture.image = Some(image);
             }
         }
@@ -104,6 +124,17 @@ fn read_open_clipboard(respect_password_managers: bool) -> Result<Option<RawCapt
         if respect_password_managers && exclusions::has_exclusion_format(&formats) {
             return Ok(None);
         }
+
+        // Read the owner while the clipboard is open so process exclusions use
+        // the app that supplied this snapshot, not whichever app has focus now.
+        let owner_app = {
+            let owner = windows_sys::Win32::System::DataExchange::GetClipboardOwner();
+            if owner == 0 {
+                None
+            } else {
+                win32_window::process_name_for_window(owner)
+            }
+        };
 
         let text = if formats.contains(&CF_UNICODETEXT) {
             read_unicode_text()
@@ -141,6 +172,7 @@ fn read_open_clipboard(respect_password_managers: bool) -> Result<Option<RawCapt
             files,
             source_url,
             image: None,
+            owner_app,
             from_html: false,
         }))
     }
@@ -233,8 +265,7 @@ unsafe fn read_html(format: u32) -> Option<HtmlPayload> {
 
     let header_len = bytes.len().min(4096);
     let header = String::from_utf8_lossy(&bytes[..header_len]);
-    let source_url = header
-        .lines()
+    let source_url = header_lines(&header)
         .find_map(|line| line.trim().strip_prefix("SourceURL:"))
         .and_then(clean_source_url);
 
@@ -247,18 +278,33 @@ unsafe fn read_html(format: u32) -> Option<HtmlPayload> {
 
     let html = if start > 0 && end > start && end <= bytes.len() {
         String::from_utf8_lossy(&bytes[start..end]).into_owned()
-    } else {
+    } else if !header.trim_start().starts_with("Version:") {
+        // Some apps publish plain HTML without the CF_HTML header block.
         String::from_utf8_lossy(&bytes).into_owned()
+    } else {
+        // Never persist the raw CF_HTML header as clip content: it can contain
+        // an unredacted SourceURL alongside the fragment offsets.
+        String::new()
     };
 
     let html: String = html.chars().take(1_000_000).collect();
     Some(HtmlPayload { html, source_url })
 }
 
+fn header_lines(header: &str) -> impl Iterator<Item = &str> + '_ {
+    // CF_HTML headers are usually CRLF-delimited, but the format does not
+    // require LF at all. Splitting on either byte keeps lone-CR headers usable
+    // without letting an unparsed header become clip content.
+    header
+        .split(|character| character == '\r' || character == '\n')
+        .filter(|line| !line.is_empty())
+}
+
 fn header_value(header: &str, key: &str) -> Option<usize> {
-    header.lines().find_map(|line| {
+    header_lines(header).find_map(|line| {
         line.trim()
             .strip_prefix(key)
+            .and_then(|rest| rest.trim_start().strip_prefix(':'))
             .and_then(|value| value.trim().parse::<usize>().ok())
     })
 }
@@ -286,4 +332,32 @@ fn read_image() -> Option<ClipboardImage> {
         width,
         height,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::header_value;
+
+    #[test]
+    fn cf_html_offsets_include_their_colon() {
+        let header = "Version:0.9\r\nStartHTML:0000000105\r\nEndHTML:0000000205\r\nStartFragment:0000000141\r\nEndFragment:0000000189\r\n";
+        assert_eq!(header_value(header, "StartHTML"), Some(105));
+        assert_eq!(header_value(header, "EndHTML"), Some(205));
+        assert_eq!(header_value(header, "StartFragment"), Some(141));
+        assert_eq!(header_value(header, "EndFragment"), Some(189));
+    }
+
+    #[test]
+    fn malformed_offsets_are_ignored() {
+        let header = "Version:0.9\r\nStartFragment:not-a-number\r\n";
+        assert_eq!(header_value(header, "StartFragment"), None);
+        assert_eq!(header_value(header, "EndFragment"), None);
+    }
+
+    #[test]
+    fn lone_cr_headers_are_parsed() {
+        let header = "Version:0.9\rStartFragment:141\rEndFragment:189\r";
+        assert_eq!(header_value(header, "StartFragment"), Some(141));
+        assert_eq!(header_value(header, "EndFragment"), Some(189));
+    }
 }

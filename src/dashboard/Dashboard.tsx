@@ -74,7 +74,7 @@ export function Dashboard() {
       ) : null}
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <main className="flex min-w-0 flex-1 flex-col border-x border-line">
+        <main className="flex min-w-0 flex-1 flex-col border-r border-line">
           <ClipList />
         </main>
         <Inspector />

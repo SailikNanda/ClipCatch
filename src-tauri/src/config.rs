@@ -56,7 +56,7 @@ impl Default for AppConfig {
                 "RoboForm.exe".to_string(),
             ],
             retention_days: None,
-            theme: "dark".to_string(),
+            theme: "light".to_string(),
             capture_paused: false,
             ai_models: Vec::new(),
         }

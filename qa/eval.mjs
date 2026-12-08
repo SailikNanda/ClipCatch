@@ -3,7 +3,7 @@ import os from "node:os";
 
 const expression = fs.readFileSync(process.argv[2], "utf8");
 const temp = process.env.TEMP || process.env.TMP || os.tmpdir();
-const prelude = `window.__QA_TEMP__ = ${JSON.stringify(temp)};\n`;
+const prelude = `window.__QA_TEMP__ = ${JSON.stringify(temp)};\nwindow.__QA_TAB__ = ${JSON.stringify(process.env.TAB ?? "")};\n`;
 const wantedLabel = process.argv[3] ?? null;
 const targets = (await (await fetch(`http://127.0.0.1:${process.env.CDP_PORT ?? 9222}/json/list`)).json()).filter(
   (target) => target.type === "page",

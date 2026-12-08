@@ -54,6 +54,20 @@ pub fn handle_update(app: &AppHandle) {
         }
     };
 
+    // The foreground app above is a fast-path check. Re-check with the
+    // clipboard owner for the snapshot we actually read so switching apps
+    // during the listener's settle delay cannot bypass an exclusion. If
+    // Windows reports no owner, the foreground snapshot is the best available
+    // fallback.
+    if respect_password_managers
+        && exclusions::is_process_excluded(
+            raw.owner_app.as_deref().or(source.app.as_deref()),
+            &excluded_apps,
+        )
+    {
+        return;
+    }
+
     let Some(mut prepared) = prepare(
         raw,
         source.app.as_deref(),
@@ -140,6 +154,7 @@ fn prepare(
         files,
         source_url,
         image,
+        owner_app: _,
         from_html,
     } = raw;
     let source = SourceInfo {

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use zip::read::ZipFile;
 use zip::write::SimpleFileOptions;
 use zip::{AesMode, CompressionMethod, ZipArchive, ZipWriter};
@@ -22,6 +22,48 @@ const MAX_TOTAL_MEDIA_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_CLIPS: usize = 50_000;
 const MAX_CLIP_TEXT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CLIP_HTML_CHARS: usize = 1_000_000;
+
+/// Backup operations touch shared media paths and can replace the destination
+/// archive. Serialize them so one failed import cannot delete media that a
+/// concurrent import has already committed, and so exports cannot race imports.
+static BACKUP_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A partially written archive. The destination is only replaced after the ZIP
+/// is complete, so a failed export never destroys the previous backup.
+struct PendingArchive {
+    path: PathBuf,
+    armed: bool,
+}
+
+impl PendingArchive {
+    fn beside(dest: &Path) -> Self {
+        let file_name = dest
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "clipcatch-backup.zip".to_string());
+        let temp_name = format!(
+            ".{file_name}.{}.{}.tmp",
+            std::process::id(),
+            crate::now_ms()
+        );
+        Self {
+            path: dest.with_file_name(temp_name),
+            armed: true,
+        }
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for PendingArchive {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -64,6 +106,9 @@ pub fn export_backup(
     dest_path: &str,
     password: Option<&str>,
 ) -> Result<BackupStats, String> {
+    let _backup_guard = BACKUP_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let password = password.map(str::trim).filter(|value| !value.is_empty());
     let Some(password) = password else {
         return Err("Backups must be encrypted. Set a password with at least 8 characters.".to_string());
@@ -111,7 +156,39 @@ pub fn export_backup(
     let manifest_json = serde_json::to_vec_pretty(&manifest)
         .map_err(|e| format!("Unable to serialize backup: {e}"))?;
 
-    let file = File::create(&dest).map_err(|e| format!("Unable to create backup file: {e}"))?;
+    // import_backup enforces these limits. Checking them here means an export
+    // either produces a restorable file or fails while the user is present,
+    // rather than reporting success and failing months later during a restore.
+    if clips.len() > MAX_CLIPS {
+        return Err("This library has more clips than a ClipCatch backup can restore.".to_string());
+    }
+    if manifest_json.len() as u64 > MAX_MANIFEST_BYTES {
+        return Err(
+            "This library is too large for a single ClipCatch backup. Clear old clips and try again."
+                .to_string(),
+        );
+    }
+    for clip in &clips {
+        if clip
+            .text_content
+            .as_deref()
+            .map(|value| value.len() > MAX_CLIP_TEXT_BYTES)
+            .unwrap_or(false)
+            || clip
+                .html_content
+                .as_deref()
+                .map(|value| value.chars().count() > MAX_CLIP_HTML_CHARS)
+                .unwrap_or(false)
+        {
+            return Err(
+                "A clip in this library is too large for a ClipCatch backup to restore."
+                    .to_string(),
+            );
+        }
+    }
+
+    let mut temp = PendingArchive::beside(&dest);
+    let file = File::create(&temp.path).map_err(|e| format!("Unable to create backup file: {e}"))?;
     let mut zip = ZipWriter::new(file);
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
@@ -122,13 +199,15 @@ pub fn export_backup(
     zip.write_all(&manifest_json)
         .map_err(|e| format!("Unable to write backup manifest: {e}"))?;
 
-    let mut media_names: HashSet<String> = HashSet::new();
+    let mut seen_media: HashSet<String> = HashSet::new();
+    let mut exported_media = 0i64;
+    let mut total_media_bytes = 0u64;
     for clip in &clips {
         for relative in [clip.media_path.as_deref(), clip.thumb_path.as_deref()]
             .into_iter()
             .flatten()
         {
-            if !media_names.insert(relative.to_string()) {
+            if !seen_media.insert(relative.to_string()) {
                 continue;
             }
             let Some(full) = paths.resolve(relative) else {
@@ -136,6 +215,25 @@ pub fn export_backup(
             };
             if !full.exists() {
                 continue;
+            }
+            let size = fs::metadata(&full).map(|m| m.len()).unwrap_or(0);
+            if size > MAX_MEDIA_BYTES {
+                return Err(format!(
+                    "A media file in this library ({relative}) is too large for a ClipCatch backup."
+                ));
+            }
+            if exported_media + 1 >= MAX_ARCHIVE_ENTRIES as i64 {
+                return Err(
+                    "This library has more media files than a ClipCatch backup can restore."
+                        .to_string(),
+                );
+            }
+            total_media_bytes = total_media_bytes.saturating_add(size);
+            if total_media_bytes > MAX_TOTAL_MEDIA_BYTES {
+                return Err(
+                    "This library has more media than a single ClipCatch backup can restore."
+                        .to_string(),
+                );
             }
             let data = match fs::read(&full) {
                 Ok(data) => data,
@@ -145,6 +243,7 @@ pub fn export_backup(
                 .map_err(|e| format!("Unable to add media to backup: {e}"))?;
             zip.write_all(&data)
                 .map_err(|e| format!("Unable to write media to backup: {e}"))?;
+            exported_media += 1;
         }
     }
 
@@ -153,10 +252,14 @@ pub fn export_backup(
         .map_err(|e| format!("Unable to finish backup: {e}"))?;
     drop(file);
 
+    // Only replace the chosen destination once the archive is complete.
+    fs::rename(&temp.path, &dest).map_err(|e| format!("Unable to save the backup: {e}"))?;
+    temp.disarm();
+
     let bytes = fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
     Ok(BackupStats {
         clips: clips.len() as i64,
-        media_files: media_names.len() as i64,
+        media_files: exported_media,
         bytes,
         path: dest.to_string_lossy().into_owned(),
     })
@@ -167,6 +270,9 @@ pub fn import_backup(
     source_path: &str,
     password: Option<&str>,
 ) -> Result<BackupStats, String> {
+    let _backup_guard = BACKUP_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let password = password.map(str::trim).filter(|value| !value.is_empty());
     let path = Path::new(source_path.trim());
     if !path.exists() {
@@ -208,50 +314,122 @@ pub fn import_backup(
         .map_err(|_| "Storage is busy.".to_string())?
         .clone();
 
-    let mut media_files = 0i64;
-    let mut total_media_bytes = 0u64;
-    let mut restored_media: HashSet<String> = HashSet::new();
-    for clip in &manifest.clips {
+    // Validate clip rows before writing any media, so an edited manifest cannot
+    // leave files on disk for clips the import will skip. Duplicate hashes
+    // inside one manifest are dropped so a clip cannot write two media sets.
+    let mut seen_hashes: HashSet<String> = HashSet::new();
+    let valid_clips: Vec<&BackupClip> = manifest
+        .clips
+        .iter()
+        .filter(|clip| valid_import_clip(clip))
+        .filter(|clip| seen_hashes.insert(clip.content_hash.trim().to_lowercase()))
+        .collect();
+
+    // Clips already in the library are not inserted again, but a backup should
+    // still restore media files that the existing row references and that have
+    // gone missing from disk. Only paths owned by the row are restored; paths
+    // from the manifest are ignored for these clips so an edited backup cannot
+    // overwrite media belonging to another clip.
+    let mut insert_clips: Vec<&BackupClip> = Vec::new();
+    let mut existing_media: HashSet<String> = HashSet::new();
+    {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "Database is busy.".to_string())?;
+        for clip in &valid_clips {
+            let row = conn.query_row(
+                "SELECT media_path, thumb_path FROM clips WHERE content_hash = ?1 LIMIT 1",
+                params![clip.content_hash.trim()],
+                |row| {
+                    Ok((
+                        row.get::<_, Option<String>>(0)?,
+                        row.get::<_, Option<String>>(1)?,
+                    ))
+                },
+            );
+            match row {
+                Ok((media, thumb)) => {
+                    for relative in [media, thumb].into_iter().flatten() {
+                        if is_safe_media_path(&relative) {
+                            existing_media.insert(relative);
+                        }
+                    }
+                }
+                Err(rusqlite::Error::QueryReturnedNoRows) => insert_clips.push(clip),
+                Err(error) => return Err(format!("Unable to check the library: {error}")),
+            }
+        }
+    }
+
+    let mut media_paths: Vec<String> = Vec::new();
+    for clip in &insert_clips {
         for relative in [clip.media_path.as_deref(), clip.thumb_path.as_deref()]
             .into_iter()
             .flatten()
         {
-            if !is_safe_media_path(relative) || !restored_media.insert(relative.to_string()) {
-                continue;
-            }
-            let Some(target) = paths.resolve(relative) else {
-                continue;
-            };
-            if target.exists() {
-                media_files += 1;
-                continue;
-            }
-            let archive_name = relative.replace('\\', "/");
-            let data = match read_entry(
-                &mut archive,
-                &archive_name,
-                password,
-                MAX_MEDIA_BYTES,
-                "A media file",
-            ) {
-                Ok(data) => data,
-                Err(error) if error.contains("missing") => continue,
-                Err(error) => return Err(error),
-            };
-            if data.is_empty() {
-                continue;
-            }
-            total_media_bytes = total_media_bytes.saturating_add(data.len() as u64);
-            if total_media_bytes > MAX_TOTAL_MEDIA_BYTES {
-                return Err("This backup expands to more media than ClipCatch can import.".to_string());
-            }
-            if let Some(parent) = target.parent() {
-                let _ = fs::create_dir_all(parent);
-            }
-            if fs::write(&target, &data).is_ok() {
-                media_files += 1;
+            if is_safe_media_path(relative) {
+                media_paths.push(relative.to_string());
             }
         }
+    }
+    media_paths.extend(existing_media);
+
+    let mut cleanup = MediaCleanup::default();
+    let mut media_files = 0i64;
+    let mut total_media_bytes = 0u64;
+    let mut restored_media: HashSet<String> = HashSet::new();
+    for relative in &media_paths {
+        if !restored_media.insert(relative.to_string()) {
+            continue;
+        }
+        let Some(target) = paths.resolve(relative) else {
+            continue;
+        };
+        if target.exists() {
+            media_files += 1;
+            continue;
+        }
+        let archive_name = relative.replace('\\', "/");
+        let data = match read_entry(
+            &mut archive,
+            &archive_name,
+            password,
+            MAX_MEDIA_BYTES,
+            "A media file",
+        ) {
+            Ok(data) => data,
+            Err(error) if error.contains("missing") => continue,
+            Err(error) => return Err(error),
+        };
+        if data.is_empty() {
+            continue;
+        }
+        total_media_bytes = total_media_bytes.saturating_add(data.len() as u64);
+        if total_media_bytes > MAX_TOTAL_MEDIA_BYTES {
+            return Err("This backup expands to more media than ClipCatch can import.".to_string());
+        }
+        if let Some(parent) = target.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let mut file = match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                media_files += 1;
+                continue;
+            }
+            Err(error) => return Err(format!("Unable to restore a media file: {error}")),
+        };
+        // Register the file before writing so a partial write is removed if the
+        // import fails. The archive lock keeps concurrent imports out.
+        cleanup.track(target);
+        file.write_all(&data)
+            .map_err(|e| format!("Unable to restore a media file: {e}"))?;
+        media_files += 1;
     }
 
     let mut conn = state
@@ -263,28 +441,7 @@ pub fn import_backup(
         .map_err(|e| format!("Unable to start the import: {e}"))?;
     let mut inserted = 0i64;
 
-    for clip in &manifest.clips {
-        if clip.content_hash.trim().is_empty()
-            || clip.content_hash.len() > 128
-            || !clip.content_hash.chars().all(|c| c.is_ascii_hexdigit())
-            || !valid_content_type(&clip.content_type)
-        {
-            continue;
-        }
-        if clip
-            .text_content
-            .as_deref()
-            .map(|value| value.len() > MAX_CLIP_TEXT_BYTES)
-            .unwrap_or(false)
-            || clip
-                .html_content
-                .as_deref()
-                .map(|value| value.chars().count() > MAX_CLIP_HTML_CHARS)
-                .unwrap_or(false)
-        {
-            continue;
-        }
-
+    for clip in insert_clips {
         // Never trust the manifest's is_secret flag. A backup can be edited
         // before import; re-scan so an unmarked credential cannot reach Gemini.
         let (is_secret, secret_type) = imported_secret(clip);
@@ -361,6 +518,7 @@ pub fn import_backup(
 
     tx.commit()
         .map_err(|e| format!("Unable to finish the import: {e}"))?;
+    cleanup.disarm();
 
     Ok(BackupStats {
         clips: inserted,
@@ -368,6 +526,54 @@ pub fn import_backup(
         bytes,
         path: path.to_string_lossy().into_owned(),
     })
+}
+
+fn valid_import_clip(clip: &BackupClip) -> bool {
+    !clip.content_hash.trim().is_empty()
+        && clip.content_hash.len() <= 128
+        && clip.content_hash.chars().all(|c| c.is_ascii_hexdigit())
+        && valid_content_type(&clip.content_type)
+        && !clip
+            .text_content
+            .as_deref()
+            .map(|value| value.len() > MAX_CLIP_TEXT_BYTES)
+            .unwrap_or(false)
+        && !clip
+            .html_content
+            .as_deref()
+            .map(|value| value.chars().count() > MAX_CLIP_HTML_CHARS)
+            .unwrap_or(false)
+}
+
+/// Removes media written during a failed import. The database transaction is
+/// committed last, so a rollback must not leave files behind.
+#[derive(Default)]
+struct MediaCleanup {
+    paths: Vec<PathBuf>,
+    armed: bool,
+}
+
+impl MediaCleanup {
+    fn track(&mut self, path: PathBuf) {
+        self.paths.push(path);
+        self.armed = true;
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+        self.paths.clear();
+    }
+}
+
+impl Drop for MediaCleanup {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        for path in &self.paths {
+            let _ = fs::remove_file(path);
+        }
+    }
 }
 
 fn load_backup_clips(conn: &Connection) -> rusqlite::Result<Vec<BackupClip>> {

@@ -31,6 +31,13 @@ pub fn capture_source() -> ForegroundContext {
     }
 }
 
+/// Resolves the executable behind an arbitrary window handle. The clipboard
+/// listener uses this with the clipboard owner so process exclusions follow the
+/// app that actually put the data on the clipboard.
+pub fn process_name_for_window(hwnd: isize) -> Option<String> {
+    unsafe { read_process_name(hwnd) }
+}
+
 pub fn foreground_hwnd() -> isize {
     unsafe { GetForegroundWindow() }
 }

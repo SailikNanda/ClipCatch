@@ -45,9 +45,10 @@ interface AppStore {
   pageSize: number;
   detailEnabled: boolean;
   bootstrap: (options?: { pageSize?: number; loadDetail?: boolean }) => Promise<void>;
-  refresh: (options?: { silent?: boolean }) => Promise<void>;
+  refresh: (options?: { silent?: boolean }) => Promise<boolean>;
   loadMore: () => Promise<void>;
-  setQuery: (query: string) => void;
+  setQuery: (query: string) => Promise<boolean>;
+  waitForSearch: () => Promise<boolean>;
   setCollection: (collection: Collection) => void;
   setSourceApp: (sourceApp: string | null) => void;
   setTag: (tag: string | null) => void;
@@ -83,6 +84,8 @@ let detailToken = 0;
 let toastId = 0;
 let eventsBound = false;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingRefresh: Promise<boolean> | null = null;
+let lastRefreshFailed = false;
 
 function applyTheme(settings: AppSettings) {
   const resolved =
@@ -90,13 +93,13 @@ function applyTheme(settings: AppSettings) {
       ? window.matchMedia("(prefers-color-scheme: light)").matches
         ? "light"
         : "dark"
-      : settings.theme === "light"
-        ? "light"
-        : "dark";
+      : settings.theme === "dark"
+        ? "dark"
+        : "light";
   document.documentElement.dataset.theme = resolved;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute("content", resolved === "light" ? "#EEFAF7" : "#0A0F15");
+    themeMeta.setAttribute("content", resolved === "light" ? "#FFFFFF" : "#111113");
   }
 }
 
@@ -188,52 +191,72 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  refresh: async (options) => {
-    const { query, collection, sourceApp, tag, pageSize, clips } = get();
-    const token = ++refreshToken;
-    if (!options?.silent) {
-      set({ loadingList: true, bootError: null });
-    }
-    try {
-      const [items, facets] = await Promise.all([
-        api.listClips({
-          query,
-          collection,
-          sourceApp,
-          tag,
-          limit: pageSize,
-          offset: 0,
-        }),
-        api.getFacets(),
-      ]);
-      if (token !== refreshToken) return;
-      const selectedId = get().selectedId;
-      const stillThere =
-        selectedId != null && items.some((clip) => clip.id === selectedId);
-      const nextSelection = stillThere ? selectedId : (items[0]?.id ?? null);
-      set({
-        clips: items,
-        facets,
-        loadingList: false,
-        loadingMore: false,
-        hasMore: items.length === pageSize,
-        selectedId: nextSelection,
-      });
-      if (!stillThere && nextSelection != null) {
-        if (get().detailEnabled) {
-          void get().select(nextSelection);
+  refresh: (options) => {
+    const run = (async () => {
+      const { query, collection, sourceApp, tag, pageSize, clips } = get();
+      const token = ++refreshToken;
+      if (!options?.silent) {
+        set({ loadingList: true, bootError: null });
+      }
+      try {
+        const [items, facets] = await Promise.all([
+          api.listClips({
+            query,
+            collection,
+            sourceApp,
+            tag,
+            limit: pageSize,
+            offset: 0,
+          }),
+          api.getFacets(),
+        ]);
+        if (token !== refreshToken) return false;
+        const selectedId = get().selectedId;
+        const stillThere =
+          selectedId != null && items.some((clip) => clip.id === selectedId);
+        const nextSelection = stillThere ? selectedId : (items[0]?.id ?? null);
+        lastRefreshFailed = false;
+        set({
+          clips: items,
+          facets,
+          loadingList: false,
+          loadingMore: false,
+          hasMore: items.length === pageSize,
+          selectedId: nextSelection,
+        });
+        if (!stillThere && nextSelection != null) {
+          if (get().detailEnabled) {
+            void get().select(nextSelection);
+          }
+        } else if (stillThere && items.length === 0 && clips.length === 0) {
+          set({ detail: null });
         }
-      } else if (stillThere && items.length === 0 && clips.length === 0) {
-        set({ detail: null });
+        return true;
+      } catch (error) {
+        if (token !== refreshToken) return false;
+        lastRefreshFailed = true;
+        // This request is the current one, so it owns the loading state even
+        // when it reports the failure with a toast rather than bootError.
+        set({ loadingList: false });
+        if (options?.silent) {
+          get().toast("error", "Could not refresh", errorMessage(error));
+        } else {
+          set({ bootError: errorMessage(error) });
+        }
+        return false;
       }
-    } catch (error) {
-      if (token !== refreshToken) return;
-      if (options?.silent) {
-        get().toast("error", "Could not refresh", errorMessage(error));
-      } else {
-        set({ loadingList: false, bootError: errorMessage(error) });
-      }
-    }
+    })();
+    pendingRefresh = run;
+    void run.finally(() => {
+      if (pendingRefresh === run) pendingRefresh = null;
+    });
+    return run;
+  },
+
+  waitForSearch: async () => {
+    const pending = pendingRefresh;
+    if (pending) return pending;
+    return !lastRefreshFailed;
   },
 
   loadMore: async () => {
@@ -263,7 +286,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setQuery: (query) => {
     set({ query });
-    void get().refresh({ silent: true });
+    return get().refresh({ silent: true });
   },
 
   setCollection: (collection) => {
@@ -611,6 +634,7 @@ async function bindEvents(
     scheduleRefresh(get);
   });
   await api.onEvent<{ count: number }>("clips-cleared", () => scheduleRefresh(get));
+  await api.onEvent<{ count: number }>("clips-imported", () => scheduleRefresh(get));
   await api.onEvent<boolean>("capture-paused", (paused) => {
     set((state) => ({
       paused,
@@ -639,6 +663,9 @@ async function bindEvents(
     set((state) => ({
       overlayPulse: state.overlayPulse + 1,
       query: "",
+      collection: "all",
+      sourceApp: null,
+      tag: null,
       selectedId: state.clips[0]?.id ?? null,
     }));
     scheduleRefresh(get);
