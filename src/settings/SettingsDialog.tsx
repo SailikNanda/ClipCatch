@@ -11,6 +11,7 @@ import {
   EyeOff,
   FolderCog,
   FolderOpen,
+  HardDrive,
   Info,
   Keyboard,
   Laptop,
@@ -26,7 +27,7 @@ import {
   X,
 } from "lucide-react";
 import * as api from "../lib/api";
-import { formatBytes, parseShortcutParts } from "../lib/format";
+import { basename, compactPath, formatBytes, parseShortcutParts } from "../lib/format";
 import { useAppStore, type SettingsTab } from "../lib/store";
 import { Logo } from "../components/Logo";
 import { ConfirmAction, Keys, SettingRow, SettingsSection, Switch } from "../components/ui";
@@ -65,6 +66,7 @@ export function SettingsDialog() {
   const settings = useAppStore((state) => state.settings);
 
   const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
 
@@ -100,6 +102,11 @@ export function SettingsDialog() {
       previousFocus.current?.focus();
     };
   }, [isOpen, close]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [isOpen, tab]);
 
   if (!isOpen || !settings) return null;
 
@@ -176,7 +183,10 @@ export function SettingsDialog() {
             </button>
           </div>
 
-          <div className="scrollarea min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <div
+            ref={contentRef}
+            className="scrollarea min-h-0 flex-1 overflow-y-auto px-6 py-4"
+          >
             {tab === "general" ? <GeneralTab /> : null}
             {tab === "ai" ? <AiTab /> : null}
             {tab === "privacy" ? <PrivacyTab /> : null}
@@ -400,56 +410,53 @@ function GeneralTab() {
       </SettingsSection>
 
       <SettingsSection title="Storage">
-        <div className="rounded-lg border border-line bg-panel-2 px-3">
-          <SettingRow
-            stack
-            title="Storage folder"
-            description="Database and media live together. Changing this moves existing clips."
-          >
-            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-              <span
-                className="min-w-0 flex-1 truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-muted"
+        <div className="rounded-lg border border-line bg-panel-2 p-3">
+          <div className="flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-panel text-muted">
+              <HardDrive size={15} strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <p className="text-[12.5px] font-medium">Local library</p>
+                <span className="rounded bg-panel-3 px-1.5 py-px text-[9.5px] font-medium text-subtle">
+                  On this device
+                </span>
+              </div>
+              <p
+                className="mt-1 truncate font-mono text-[10.5px] text-subtle"
                 title={settings.storageRoot}
               >
-                {settings.storageRoot}
-              </span>
-              <div className="flex shrink-0 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => void openStorage()}
-                  className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
-                >
-                  <FolderOpen size={11} />
-                  Open
-                </button>
-                <button
-                  type="button"
-                  disabled={changingStorage}
-                  onClick={() => void changeStorage()}
-                  className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
-                >
-                  {changingStorage ? (
-                    <Loader2 size={11} className="animate-spin" />
-                  ) : (
-                    <FolderCog size={11} />
-                  )}
-                  Change…
-                </button>
-              </div>
+                {compactPath(settings.storageRoot)}
+              </p>
+              <p className="mt-1 text-[11px] leading-[1.5] text-muted">
+                Database, images and backups live together. Changing the folder moves your clips.
+              </p>
             </div>
-          </SettingRow>
-          <SettingRow
-            stack
-            title="Database file"
-            description="SQLite with WAL mode and FTS5 search."
-          >
-            <span
-              className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle"
-              title={settings.dbPath}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            <button
+              type="button"
+              onClick={() => void openStorage()}
+              className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-panel px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
             >
-              {settings.dbPath}
-            </span>
-          </SettingRow>
+              <FolderOpen size={11} />
+              Open folder
+            </button>
+            <button
+              type="button"
+              disabled={changingStorage}
+              onClick={() => void changeStorage()}
+              className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+            >
+              {changingStorage ? (
+                <Loader2 size={11} className="animate-spin" />
+              ) : (
+                <FolderCog size={11} />
+              )}
+              Change folder…
+            </button>
+            <span className="ml-auto text-[10px] text-subtle">SQLite · WAL · FTS5</span>
+          </div>
         </div>
       </SettingsSection>
     </>
@@ -778,7 +785,11 @@ function PrivacyTab() {
       setBackupNote(
         `Encrypted backup: ${stats.clips} clips and ${stats.mediaFiles} media files (${formatBytes(stats.bytes)}).`,
       );
-      toast("success", "Encrypted backup created", stats.path);
+      toast(
+        "success",
+        "Encrypted backup created",
+        `${stats.clips} clips · ${formatBytes(stats.bytes)} · ${basename(stats.path)}`,
+      );
     } catch (error) {
       toast("error", "Export failed", api.errorMessage(error));
     } finally {
@@ -902,44 +913,44 @@ function PrivacyTab() {
             />
           </SettingRow>
           <SettingRow
+            stack
             title="Excluded applications"
             description="Copies made in these apps are ignored entirely."
-            alignTop
           >
-            <div className="max-w-[260px]">
-              <div className="flex flex-wrap justify-end gap-1">
-                {settings.excludedApps.map((app) => (
-                  <span
-                    key={app}
-                    className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-panel pl-2 pr-1 text-[10px] text-muted"
-                  >
-                    {app}
-                    <button
-                      type="button"
-                      onClick={() => void removeExcludedApp(app)}
-                      className="grid size-4 place-items-center rounded text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
-                      aria-label={`Remove ${app} from exclusions`}
+            <div className="w-full">
+              {settings.excludedApps.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {settings.excludedApps.map((app) => (
+                    <span
+                      key={app}
+                      className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-panel pl-2 pr-1 text-[10.5px] text-muted"
                     >
-                      <X size={9} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div className="mt-1.5 flex justify-end">
-                <input
-                  value={appDraft}
-                  onChange={(event) => setAppDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void addExcludedApp();
-                    }
-                  }}
-                  placeholder="Add app, e.g. KeePassXC.exe"
-                  aria-label="Add excluded application"
-                  className="h-7 w-[208px] rounded-md border border-line bg-panel px-2 text-[10.5px] outline-none placeholder:text-subtle focus:border-brand"
-                />
-              </div>
+                      {app}
+                      <button
+                        type="button"
+                        onClick={() => void removeExcludedApp(app)}
+                        className="grid size-4 place-items-center rounded text-subtle transition-colors hover:bg-panel-3 hover:text-fg"
+                        aria-label={`Remove ${app} from exclusions`}
+                      >
+                        <X size={9} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <input
+                value={appDraft}
+                onChange={(event) => setAppDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void addExcludedApp();
+                  }
+                }}
+                placeholder="Add app, e.g. KeePassXC.exe"
+                aria-label="Add excluded application"
+                className="mt-2 h-8 w-full rounded-md border border-line bg-panel px-2.5 text-[11px] outline-none placeholder:text-subtle focus:border-brand"
+              />
             </div>
           </SettingRow>
         </div>
@@ -1060,10 +1071,19 @@ function PrivacyTab() {
 
 function AboutTab() {
   const settings = useAppStore((state) => state.settings)!;
+  const toast = useAppStore((state) => state.toast);
+
+  const openStorage = async () => {
+    try {
+      await api.openStorageFolder();
+    } catch (error) {
+      toast("error", "Could not open the folder", api.errorMessage(error));
+    }
+  };
 
   return (
     <>
-      <div className="flex items-start gap-4 rounded-lg border border-line bg-panel-2 p-4">
+      <div className="mb-6 flex items-start gap-4 rounded-lg border border-line bg-panel-2 p-4">
         <Logo size={44} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -1085,20 +1105,18 @@ function AboutTab() {
           <SettingRow stack title="Stack" description="Native Win32 clipboard listener with zero polling.">
             <span className="font-mono text-[10.5px] text-muted">Tauri v2 · Rust · SQLite FTS5</span>
           </SettingRow>
-          <SettingRow stack title="Database" description="WAL mode, checkpointed on exit.">
-            <span className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle" title={settings.dbPath}>
-              {settings.dbPath}
-            </span>
-          </SettingRow>
-          <SettingRow stack title="Config" description="Non-secret settings only.">
-            <span className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle" title={settings.configPath}>
-              {settings.configPath}
-            </span>
-          </SettingRow>
-          <SettingRow stack title="Storage" description="Database and media root.">
-            <span className="w-full truncate rounded-md bg-panel px-2 py-1 font-mono text-[10px] text-subtle" title={settings.storageRoot}>
-              {settings.storageRoot}
-            </span>
+          <SettingRow
+            title="Local library"
+            description={`${basename(settings.dbPath)} · WAL mode · checkpointed on exit.`}
+          >
+            <button
+              type="button"
+              onClick={() => void openStorage()}
+              className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-panel px-2 text-[10.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+            >
+              <FolderOpen size={11} />
+              Open folder
+            </button>
           </SettingRow>
         </div>
       </SettingsSection>

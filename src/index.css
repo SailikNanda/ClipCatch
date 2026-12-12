@@ -127,6 +127,12 @@
   outline-offset: 2px;
 }
 
+/* A field that draws its own focus treatment on the surrounding container.
+   The container's border remains the visible focus cue. */
+.focus-field:focus-visible {
+  outline: none;
+}
+
 [data-drag-region] {
   -webkit-app-region: drag;
 }

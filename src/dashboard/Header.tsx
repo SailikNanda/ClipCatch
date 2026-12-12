@@ -134,21 +134,22 @@ export function Header() {
           ) : (
             <Pause size={12} strokeWidth={2.2} />
           )}
-          <span className={paused ? "" : "hidden xl:inline"}>
-            {paused ? "Paused" : "Capturing"}
-          </span>
-          {!paused ? (
-            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-          ) : null}
+          <span>{paused ? "Paused" : "Capturing"}</span>
+          <span
+            className={`size-1.5 rounded-full ${
+              paused ? "bg-amber" : "bg-emerald-500"
+            }`}
+            aria-hidden="true"
+          />
         </button>
 
         <button
           type="button"
           onClick={quickAccess}
-          className="flex h-8 items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-[11.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+          className="flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-line bg-panel px-2.5 text-[11.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
           title="Open Quick Access overlay"
         >
-          <span className="hidden lg:inline">Quick Access</span>
+          <span className="hidden min-[720px]:inline">Quick Access</span>
           <span className="flex items-center gap-1">
             {parseShortcutParts(settings?.overlayShortcut ?? "Alt+V").map((part) => (
               <kbd key={part} className="kbd">

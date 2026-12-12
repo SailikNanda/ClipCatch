@@ -32,7 +32,7 @@ export function StatusBar() {
         {parseShortcutParts(settings?.overlayShortcut ?? "Alt+V").join("+")} quick access
       </span>
       <span className="text-line-strong">·</span>
-      <span className="tabular-nums">v{settings?.version ?? "0.1.0"}</span>
+      <span className="tabular-nums">v{settings?.version ?? "0.1.1"}</span>
     </footer>
   );
 }

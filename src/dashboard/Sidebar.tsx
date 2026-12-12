@@ -200,20 +200,20 @@ export function Sidebar() {
           type="button"
           onClick={openFolder}
           className="group flex w-full items-center gap-2.5 rounded-md border border-line bg-panel-2 px-2.5 py-2 text-left transition-colors hover:border-line-strong hover:bg-panel"
-          title="Open storage folder"
+          title={settings?.storageRoot ? `Open ${settings.storageRoot}` : "Open storage folder"}
         >
           <span className="grid size-7 shrink-0 place-items-center rounded border border-line bg-panel text-muted">
             <HardDrive size={14} strokeWidth={1.8} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[10.5px] text-subtle">Local storage</span>
-            <span
-              className="block truncate text-[10px] text-muted"
-              title={settings?.storageRoot ?? undefined}
-            >
-              {settings?.storageRoot ?? "…"}
-            </span>
+            <span className="block text-[11px] font-medium text-muted">Local storage</span>
+            <span className="block text-[10px] text-subtle">Open folder</span>
           </span>
+          <FolderOpen
+            size={13}
+            strokeWidth={1.8}
+            className="shrink-0 text-subtle transition-colors group-hover:text-fg"
+          />
         </button>
       </div>
     </aside>

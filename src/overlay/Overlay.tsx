@@ -195,8 +195,11 @@ export function Overlay() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-[0_24px_70px_-24px_rgba(0,0,0,0.45)]">
         <div className="flex h-[54px] shrink-0 items-center gap-3 border-b border-line px-3.5">
           <Logo size={24} />
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Search size={15} className="shrink-0 text-subtle" />
+          <div className="group flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-md border border-transparent px-2 transition-colors focus-within:border-brand/40 focus-within:bg-panel-2">
+            <Search
+              size={15}
+              className="shrink-0 text-subtle transition-colors group-focus-within:text-fg"
+            />
             <input
               ref={inputRef}
               value={searchValue}
@@ -211,7 +214,7 @@ export function Overlay() {
               aria-expanded={true}
               aria-controls="overlay-listbox"
               aria-activedescendant={selected ? `overlay-clip-${selected.id}` : undefined}
-              className="h-full w-full bg-transparent text-[13.5px] outline-none placeholder:text-subtle focus-visible:outline-none"
+              className="focus-field h-full w-full bg-transparent text-[13.5px] outline-none placeholder:text-subtle"
             />
             {searchValue ? (
               <button

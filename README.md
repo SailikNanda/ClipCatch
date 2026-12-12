@@ -163,7 +163,7 @@ Rust IPC surface. AI titling is a background worker and never blocks capture.
 ## Quick start
 
 1. Download the latest Windows installer from **[Releases](../../releases/latest)**.
-2. Run `ClipCatch_0.1.0_x64-setup.exe` (or the `.msi` if you prefer).
+2. Run `ClipCatch_0.1.1_x64-setup.exe` (or the `.msi` if you prefer).
 3. On first launch, keep the recommended storage folder or choose your own.
 4. Copy something, press `Alt+V`, select a clip, and press `Enter`.
 

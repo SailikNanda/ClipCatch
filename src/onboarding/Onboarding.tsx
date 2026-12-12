@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import * as api from "../lib/api";
+import { compactPath } from "../lib/format";
 import { useAppStore } from "../lib/store";
 import { Logo } from "../components/Logo";
 import { Toasts } from "../components/Toasts";
@@ -159,12 +160,17 @@ export function Onboarding() {
                     </span>
                   ) : null}
                 </div>
-                <p
-                  className="mt-2 max-h-[54px] overflow-hidden break-all font-mono text-[11px] leading-[1.55] text-fg"
-                  title={path}
-                >
-                  {path}
-                </p>
+                <div className="mt-2 flex items-center gap-2.5">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md border border-line bg-panel text-muted">
+                    <FolderOpen size={13} strokeWidth={1.8} />
+                  </span>
+                  <p
+                    className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-fg"
+                    title={path}
+                  >
+                    {compactPath(path, 3)}
+                  </p>
+                </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"

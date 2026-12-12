@@ -24,6 +24,7 @@ import {
   categoryLabel,
   exactTimestamp,
   fileNamesFromJson,
+  parentFolder,
   relativeTime,
   secretTypeLabel,
   titleSourceLabel,
@@ -137,6 +138,11 @@ export function Inspector() {
     );
   }
 
+  const sourceName = appDisplayName(active.sourceApp);
+  const sourceWindow = active.sourceWindow?.trim() ?? "";
+  const showSourceWindow =
+    sourceWindow.length > 0 && sourceWindow.toLowerCase() !== sourceName.toLowerCase();
+
   return (
     <aside className="hidden w-[348px] shrink-0 flex-col bg-panel min-[1100px]:flex">
       <div className="flex items-center gap-2 px-4 pt-4">
@@ -229,7 +235,9 @@ export function Inspector() {
             {titleSourceLabel(active.titleSource)} title
           </span>
           <span className="text-line-strong">·</span>
-          <span>{active.copyCount} copy{active.copyCount === 1 ? "" : "s"}</span>
+          <span>
+            {active.copyCount} {active.copyCount === 1 ? "copy" : "copies"}
+          </span>
           {active.isSecret ? (
             <>
               <span className="text-line-strong">·</span>
@@ -258,10 +266,10 @@ export function Inspector() {
           </h3>
           <dl className="mt-2 space-y-2 text-[11.5px] leading-[1.5]">
             <MetaRow label="Source">
-              <span className="font-medium">{appDisplayName(active.sourceApp)}</span>
-              {active.sourceWindow ? (
-                <span className="mt-0.5 block truncate text-[10.5px] text-subtle" title={active.sourceWindow}>
-                  {active.sourceWindow}
+              <span className="font-medium">{sourceName}</span>
+              {showSourceWindow ? (
+                <span className="mt-0.5 block truncate text-[10.5px] text-subtle" title={sourceWindow}>
+                  {sourceWindow}
                 </span>
               ) : null}
             </MetaRow>
@@ -295,9 +303,6 @@ export function Inspector() {
                 </span>
               </MetaRow>
             ) : null}
-            <MetaRow label="Clip ID">
-              <span className="font-mono text-[10.5px] text-subtle">#{active.id}</span>
-            </MetaRow>
           </dl>
         </section>
 
@@ -535,14 +540,15 @@ function ContentPreview({
           {files.slice(0, 8).map((file, index) => (
             <div
               key={`${file}-${index}`}
-              className="flex items-center gap-2 border-b border-line bg-panel-2 px-2.5 py-2 last:border-b-0"
+              className="flex items-center gap-2.5 border-b border-line bg-panel-2 px-3 py-2 last:border-b-0"
+              title={file}
             >
               <FileText size={13} className="shrink-0 text-muted" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11.5px] font-medium">{basename(file)}</p>
-                <p className="truncate font-mono text-[9px] text-subtle" title={file}>
-                  {file}
-                </p>
+                {parentFolder(file) ? (
+                  <p className="truncate text-[10px] text-subtle">{parentFolder(file)}</p>
+                ) : null}
               </div>
             </div>
           ))}

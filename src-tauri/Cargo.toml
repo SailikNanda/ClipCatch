@@ -1,6 +1,6 @@
 [package]
 name = "clipcatch"
-version = "0.1.0"
+version = "0.1.1"
 description = "ClipCatch — persistent local clipboard manager with autonomous and Gemini AI titling"
 authors = ["ClipCatch"]
 license = "MIT"

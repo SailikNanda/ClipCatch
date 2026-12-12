@@ -282,8 +282,11 @@ function ListHeader({
           Clear
         </button>
       ) : null}
-      <span className="hidden items-center gap-1.5 rounded-md border border-line bg-panel px-2 py-1 text-[10.5px] font-medium text-subtle sm:flex">
-        <ArrowDownWideNarrow size={11} strokeWidth={2} />
+      <span
+        className="hidden items-center gap-1.5 text-[10.5px] font-medium text-subtle sm:flex"
+        title="Clips are sorted by most recently copied"
+      >
+        <ArrowDownWideNarrow size={12} strokeWidth={1.9} />
         Newest first
       </span>
     </div>

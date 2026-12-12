@@ -93,8 +93,29 @@ export function fileNamesFromJson(raw: string | null | undefined): string[] {
 }
 
 export function basename(path: string): string {
-  const parts = path.split(/[\\/]/);
+  const parts = path.split(/[\\/]+/).filter(Boolean);
   return parts[parts.length - 1] || path;
+}
+
+export function parentFolder(path: string): string {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 2] : "";
+}
+
+/**
+ * A calm, human-readable path for labels: the last few segments prefixed with
+ * an ellipsis. Keep the full value in a `title` tooltip for discoverability.
+ */
+export function compactPath(path: string | null | undefined, segments = 2): string {
+  if (!path) return "";
+  const normalized = path.replace(/\//g, "\\");
+  const parts = normalized.split("\\").filter(Boolean);
+  if (parts.length <= segments + 1) return path;
+  const tail = parts.slice(-segments).join("\\");
+  if (normalized.startsWith("\\\\")) {
+    return `\\\\${parts.slice(0, 2).join("\\")}\\…\\${tail}`;
+  }
+  return `…\\${tail}`;
 }
 
 export function appDisplayName(app: string | null | undefined): string {

@@ -19,15 +19,16 @@ export function Switch({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors duration-150 ${
+      className={`relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full border p-[2px] transition-colors duration-150 ${
         checked
           ? "border-brand-strong bg-brand-strong"
           : "border-line-strong bg-panel-3"
-      }`}
+      } disabled:cursor-not-allowed disabled:opacity-50`}
     >
       <span
-        className={`absolute top-[2px] size-4 rounded-full shadow-sm transition-transform duration-150 ${
-          checked ? "translate-x-[18px] bg-on-brand" : "translate-x-[2px] bg-subtle"
+        aria-hidden="true"
+        className={`block size-4 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.18)] transition-transform duration-150 ${
+          checked ? "translate-x-[16px] bg-on-brand" : "translate-x-0 bg-subtle"
         }`}
       />
     </button>
@@ -38,13 +39,11 @@ export function SettingRow({
   title,
   description,
   children,
-  alignTop = false,
   stack = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
-  alignTop?: boolean;
   stack?: boolean;
 }) {
   const heading = (
@@ -68,11 +67,7 @@ export function SettingRow({
   }
 
   return (
-    <div
-      className={`flex gap-6 border-b border-line py-4 last:border-b-0 ${
-        alignTop ? "items-start" : "items-center"
-      }`}
-    >
+    <div className="flex items-center gap-6 border-b border-line py-4 last:border-b-0">
       {heading}
       <div className="flex shrink-0 items-center">{children}</div>
     </div>
