@@ -1,6 +1,6 @@
 [package]
 name = "clipcatch"
-version = "0.1.1"
+version = "0.1.2"
 description = "ClipCatch — persistent local clipboard manager with autonomous and Gemini AI titling"
 authors = ["ClipCatch"]
 license = "MIT"
@@ -19,6 +19,8 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["sync", "time", "rt-multi-thread", "macros"] }

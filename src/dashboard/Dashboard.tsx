@@ -18,6 +18,7 @@ export function Dashboard() {
   const bootError = useAppStore((state) => state.bootError);
   const settings = useAppStore((state) => state.settings);
   const openSettings = useAppStore((state) => state.openSettings);
+  const checkForUpdates = useAppStore((state) => state.checkForUpdates);
   const qaOpened = useRef(false);
 
   useEffect(() => {
@@ -36,6 +37,12 @@ export function Dashboard() {
       : "general";
     openSettings(tab);
   }, [booted, openSettings]);
+
+  useEffect(() => {
+    if (!booted || !settings?.onboardingComplete) return;
+    const timer = window.setTimeout(() => void checkForUpdates({ silent: true }), 4000);
+    return () => window.clearTimeout(timer);
+  }, [booted, settings?.onboardingComplete, checkForUpdates]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

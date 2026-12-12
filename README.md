@@ -163,7 +163,7 @@ Rust IPC surface. AI titling is a background worker and never blocks capture.
 ## Quick start
 
 1. Download the latest Windows installer from **[Releases](../../releases/latest)**.
-2. Run `ClipCatch_0.1.1_x64-setup.exe` (or the `.msi` if you prefer).
+2. Run `ClipCatch_0.1.2_x64-setup.exe` (or the `.msi` if you prefer).
 3. On first launch, keep the recommended storage folder or choose your own.
 4. Copy something, press `Alt+V`, select a clip, and press `Enter`.
 
@@ -171,6 +171,18 @@ Rust IPC surface. AI titling is a background worker and never blocks capture.
 > The current installers are unsigned, so Windows SmartScreen may show a warning.
 > Choose **More info → Run anyway** if you trust the build. Code signing is on the
 > roadmap.
+
+### Automatic updates
+
+Installed copies check GitHub Releases in the background. When a newer version is
+published, an **Update available** action appears in the sidebar and in
+**Settings → About**; clicking it downloads the signed installer and restarts
+ClipCatch. See [docs/RELEASING.md](docs/RELEASING.md) for the release process and
+signing-key policy.
+
+> [!NOTE]
+> Install one release that includes the updater manually. Builds from before that
+> release cannot update themselves.
 
 ### Keyboard shortcuts
 
@@ -305,7 +317,7 @@ preserves pins and copy counts.
 - [ ] Code signing for installers
 - [ ] Portable mode
 - [ ] Additional AI providers
-- [ ] Automatic updates
+- [x] Automatic updates
 
 ## Contributing
 

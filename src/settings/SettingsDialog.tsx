@@ -64,6 +64,7 @@ export function SettingsDialog() {
   const setTab = useAppStore((state) => state.setSettingsTab);
   const close = useAppStore((state) => state.closeSettings);
   const settings = useAppStore((state) => state.settings);
+  const updateInfo = useAppStore((state) => state.updateInfo);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -152,6 +153,15 @@ export function SettingsDialog() {
                 >
                   <Icon size={14} strokeWidth={1.9} />
                   {entry.label}
+                  {entry.key === "about" && updateInfo ? (
+                    <>
+                      <span
+                        className="ml-auto size-1.5 rounded-full bg-brand"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">Update available</span>
+                    </>
+                  ) : null}
                 </button>
               );
             })}
@@ -1100,6 +1110,10 @@ function AboutTab() {
         </div>
       </div>
 
+      <SettingsSection title="Updates">
+        <UpdatesCard />
+      </SettingsSection>
+
       <SettingsSection title="Environment">
         <div className="rounded-lg border border-line bg-panel-2 px-3">
           <SettingRow stack title="Stack" description="Native Win32 clipboard listener with zero polling.">
@@ -1159,6 +1173,141 @@ function AboutTab() {
         </div>
       </SettingsSection>
     </>
+  );
+}
+
+function UpdatesCard() {
+  const updateInfo = useAppStore((state) => state.updateInfo);
+  const updateChecking = useAppStore((state) => state.updateChecking);
+  const updateInstalling = useAppStore((state) => state.updateInstalling);
+  const updateProgress = useAppStore((state) => state.updateProgress);
+  const updateError = useAppStore((state) => state.updateError);
+  const updateCheckedAt = useAppStore((state) => state.updateCheckedAt);
+  const checkForUpdates = useAppStore((state) => state.checkForUpdates);
+  const installUpdate = useAppStore((state) => state.installUpdate);
+  const checkedOnOpen = useRef(false);
+
+  useEffect(() => {
+    if (!api.isTauri || checkedOnOpen.current || updateInfo || updateCheckedAt) return;
+    checkedOnOpen.current = true;
+    if (!updateChecking) void checkForUpdates({ silent: true });
+  }, [updateInfo, updateChecking, updateCheckedAt, checkForUpdates]);
+
+  const percent =
+    updateProgress && updateProgress.total
+      ? Math.min(
+          100,
+          Math.round((updateProgress.downloaded / updateProgress.total) * 100),
+        )
+      : null;
+  const downloadFinished = updateProgress?.finished ?? false;
+
+  return (
+    <div className="rounded-lg border border-line bg-panel-2 p-3.5">
+      {updateInfo ? (
+        <div className="flex items-start gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md border border-line bg-panel text-brand">
+            <ArrowDownToLine size={15} strokeWidth={1.8} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-medium">
+              ClipCatch {updateInfo.version} is ready
+            </p>
+            <p className="mt-0.5 text-[10.5px] leading-[1.55] text-muted">
+              You're on v{updateInfo.currentVersion}. The signed update downloads from
+              GitHub and ClipCatch restarts to finish installing.
+            </p>
+            {updateInfo.notes ? (
+              <p className="scrollarea mt-2 max-h-20 overflow-y-auto whitespace-pre-line rounded-md border border-line bg-panel px-2.5 py-1.5 text-[10px] leading-[1.55] text-muted">
+                {updateInfo.notes}
+              </p>
+            ) : null}
+            {updateInstalling ? (
+              <div className="mt-2.5">
+                <div className="h-1 overflow-hidden rounded-full bg-panel-3">
+                  <div
+                    className={`h-full rounded-full bg-brand transition-[width] duration-200 ${
+                      percent == null ? "w-1/3 animate-pulse" : ""
+                    }`}
+                    style={percent == null ? undefined : { width: `${percent}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 text-[10px] text-subtle">
+                  {downloadFinished
+                    ? "Installing update…"
+                    : percent == null
+                      ? "Downloading update…"
+                      : `Downloading ${percent}%`}
+                  {updateProgress?.total
+                    ? ` · ${formatBytes(updateProgress.total)}`
+                    : ""}
+                </p>
+              </div>
+            ) : null}
+            {updateError ? (
+              <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-[1.5] text-danger">
+                <TriangleAlert size={11} className="mt-px shrink-0" />
+                {updateError}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => void installUpdate()}
+            disabled={updateInstalling}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-brand px-3 text-[11px] font-medium text-on-brand transition-opacity hover:opacity-90"
+          >
+            {updateInstalling ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <ArrowDownToLine size={13} />
+            )}
+            {updateInstalling ? "Updating" : "Update now"}
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-start gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md border border-line bg-panel text-muted">
+            {updateChecking ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : updateCheckedAt ? (
+              <Check size={15} className="text-brand" />
+            ) : (
+              <RefreshCw size={14} strokeWidth={1.8} />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-medium">
+              {updateChecking
+                ? "Checking for updates"
+                : updateCheckedAt
+                  ? "You're on the latest version"
+                  : "Check for updates"}
+            </p>
+            <p className="mt-0.5 text-[10.5px] leading-[1.55] text-muted">
+              {api.isTauri
+                ? "ClipCatch checks GitHub Releases at launch. Every update is signed and verified before it installs."
+                : "In-app updates work in the installed Windows app. The browser preview can't download installers."}
+            </p>
+            {updateError ? (
+              <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-[1.5] text-danger">
+                <TriangleAlert size={11} className="mt-px shrink-0" />
+                {updateError}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => void checkForUpdates()}
+            disabled={updateChecking}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line bg-panel px-3 text-[11px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+          >
+            <RefreshCw size={12} className={updateChecking ? "animate-spin" : ""} />
+            {updateChecking ? "Checking" : "Check now"}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -18,6 +18,8 @@ design-system
 .env.*
 *.pem
 *.key
+*updater*.password*
+.tauri/
 
 *.log
 .DS_Store

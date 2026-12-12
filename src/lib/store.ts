@@ -9,6 +9,12 @@ import type {
   Facets,
   SettingsPatch,
 } from "./types";
+import {
+  checkForUpdate,
+  installAvailableUpdate,
+  type UpdateInfo,
+  type UpdateProgress,
+} from "./updater";
 
 export type SettingsTab = "general" | "ai" | "privacy" | "about";
 export type ToastTone = "success" | "error" | "info";
@@ -38,6 +44,12 @@ interface AppStore {
   detailLoading: boolean;
   settingsOpen: boolean;
   settingsTab: SettingsTab;
+  updateInfo: UpdateInfo | null;
+  updateChecking: boolean;
+  updateInstalling: boolean;
+  updateProgress: UpdateProgress | null;
+  updateError: string | null;
+  updateCheckedAt: number | null;
   paused: boolean;
   focusPulse: number;
   overlayPulse: number;
@@ -59,6 +71,8 @@ interface AppStore {
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
   setSettingsTab: (tab: SettingsTab) => void;
+  checkForUpdates: (options?: { silent?: boolean }) => Promise<void>;
+  installUpdate: () => Promise<void>;
   applySettings: (settings: AppSettings) => void;
   completeOnboarding: (storageRoot: string | null) => Promise<boolean>;
   saveSettings: (patch: SettingsPatch, options?: { silent?: boolean }) => Promise<boolean>;
@@ -141,6 +155,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
   detailLoading: false,
   settingsOpen: false,
   settingsTab: "general",
+  updateInfo: null,
+  updateChecking: false,
+  updateInstalling: false,
+  updateProgress: null,
+  updateError: null,
+  updateCheckedAt: null,
   paused: false,
   focusPulse: 0,
   overlayPulse: 0,
@@ -346,6 +366,83 @@ export const useAppStore = create<AppStore>((set, get) => ({
   openSettings: (tab = "general") => set({ settingsOpen: true, settingsTab: tab }),
   closeSettings: () => set({ settingsOpen: false }),
   setSettingsTab: (settingsTab) => set({ settingsTab }),
+
+  checkForUpdates: async (options) => {
+    if (!api.isTauri) {
+      if (!options?.silent) {
+        get().toast(
+          "info",
+          "Updates are available in the installed app",
+          "Download the Windows build from GitHub Releases to enable in-app updates.",
+        );
+      }
+      return;
+    }
+    if (get().updateChecking || get().updateInstalling) return;
+    if (options?.silent && get().updateCheckedAt) return;
+
+    set({ updateChecking: true, updateError: null });
+    try {
+      const info = await checkForUpdate();
+      set({
+        updateChecking: false,
+        updateInfo: info,
+        updateCheckedAt: Date.now(),
+      });
+      if (info) {
+        if (!options?.silent) {
+          get().toast(
+            "info",
+            `ClipCatch ${info.version} is available`,
+            "Open Settings > About to download and install it.",
+          );
+        } else {
+          try {
+            if (localStorage.getItem("clipcatch.update-notified") !== info.version) {
+              localStorage.setItem("clipcatch.update-notified", info.version);
+              get().toast(
+                "info",
+                `ClipCatch ${info.version} is available`,
+                "Open Settings > About to download and install it.",
+              );
+            }
+          } catch {
+            // A locked-down webview may not expose localStorage; the sidebar
+            // badge still announces the update.
+          }
+        }
+      }
+    } catch (error) {
+      set({ updateChecking: false });
+      if (!options?.silent) {
+        set({ updateError: errorMessage(error) });
+        get().toast("error", "Could not check for updates", errorMessage(error));
+      }
+    }
+  },
+
+  installUpdate: async () => {
+    if (!get().updateInfo || get().updateInstalling) return;
+
+    set({
+      updateInstalling: true,
+      updateProgress: { downloaded: 0, total: null, finished: false },
+      updateError: null,
+    });
+    try {
+      await installAvailableUpdate((progress) => {
+        set({ updateProgress: progress });
+      });
+      set({ updateInstalling: false, updateProgress: null });
+    } catch (error) {
+      set({
+        updateInstalling: false,
+        updateProgress: null,
+        updateError: errorMessage(error),
+      });
+      get().toast("error", "Update failed", errorMessage(error));
+    }
+  },
 
   applySettings: (settings) => {
     applyTheme(settings);

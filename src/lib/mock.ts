@@ -494,7 +494,7 @@ let settings: AppSettings = {
   capturePaused: false,
   hasAiKey: true,
   aiModels: defaultModels,
-  version: "0.1.1",
+  version: "0.1.2",
   dbPath: "C:\\Users\\you\\AppData\\Local\\ClipCatch\\data\\clipcatch.db",
   configPath: "C:\\Users\\you\\AppData\\Local\\ClipCatch\\config.json",
 };

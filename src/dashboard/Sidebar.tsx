@@ -1,4 +1,5 @@
 import {
+  ArrowDownToLine,
   CalendarDays,
   Code2,
   FolderOpen,
@@ -49,6 +50,8 @@ export function Sidebar() {
   const setCollection = useAppStore((state) => state.setCollection);
   const setSourceApp = useAppStore((state) => state.setSourceApp);
   const setTag = useAppStore((state) => state.setTag);
+  const updateInfo = useAppStore((state) => state.updateInfo);
+  const openSettings = useAppStore((state) => state.openSettings);
   const toast = useAppStore((state) => state.toast);
 
   const counts = {
@@ -195,7 +198,26 @@ export function Sidebar() {
         ) : null}
       </nav>
 
-      <div className="border-t border-line p-2.5">
+      <div className="space-y-2 border-t border-line p-2.5">
+        {updateInfo ? (
+          <button
+            type="button"
+            onClick={() => openSettings("about")}
+            className="group flex w-full items-center gap-2.5 rounded-md border border-line bg-panel px-2.5 py-2 text-left transition-colors hover:border-line-strong hover:bg-panel-2"
+            title={`Install ClipCatch ${updateInfo.version}`}
+          >
+            <span className="grid size-7 shrink-0 place-items-center rounded border border-line bg-panel-2 text-brand">
+              <ArrowDownToLine size={14} strokeWidth={1.8} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-medium text-fg">Update available</span>
+              <span className="block truncate text-[10px] text-subtle">
+                v{updateInfo.version} · Install now
+              </span>
+            </span>
+            <span className="size-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={openFolder}
