@@ -23,6 +23,16 @@ https://github.com/SailikNanda/ClipCatch/releases/latest/download/latest.json
    cargo test --manifest-path src-tauri/Cargo.toml
    ```
 
+   To produce a full signed installer locally, run:
+
+   ```powershell
+   npm run build:release
+   ```
+
+   This loads the updater key from `%USERPROFILE%\.tauri` automatically. Running
+   `npm run tauri build` directly fails with "no private key" unless the signing
+   environment variables are set first.
+
 3. Commit and push the code:
 
    ```powershell
@@ -62,15 +72,15 @@ The private key and password live outside the repository, in
 `%USERPROFILE%\.tauri\clipcatch-updater.password.txt` on the release machine. Never
 commit either file.
 
-To build a signed installer locally, load them into the environment first:
+To build a signed installer locally, run:
 
 ```powershell
-$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:USERPROFILE\.tauri\clipcatch-updater.key" -Raw
-$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = Get-Content "$env:USERPROFILE\.tauri\clipcatch-updater.password.txt" -Raw
-npm run tauri build
+npm run build:release
 ```
 
-The browser-only `npm run build` does not need these variables.
+It loads both values from `%USERPROFILE%\.tauri` automatically and builds the full
+NSIS + MSI set. You can also set the two environment variables manually before
+running `npm run tauri build`. The browser-only `npm run build` does not need them.
 
 ## First updater-enabled install
 

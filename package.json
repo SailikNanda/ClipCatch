@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1",
     "bump": "node scripts/bump-version.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
